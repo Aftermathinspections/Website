@@ -119,6 +119,7 @@
       </div>
     </fieldset>
 
+    <div aria-hidden="true" style="position:absolute;left:-5000px;width:1px;height:1px;overflow:hidden"><label for="website">Website</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
     <button class="send" type="submit" id="sendbtn">SEND REQUEST</button>
     <div class="after" id="after" hidden></div>
   </form>
@@ -175,8 +176,12 @@
   try{["company","name","phone","email","remail","rphone"].forEach(k=>{const v=localStorage.getItem("ais-req-"+k);if(v)$(k).value=v})}catch(e){}
   if(qs.get("company")&&!$('company').value)$('company').value=qs.get("company");
 
+  const T0=Date.now();
   $('f').addEventListener('submit',async e=>{
     e.preventDefault();
+    // bot trap: real people never see the hidden box, and nobody fills this form in under 4 seconds
+    const fakeOk=()=>{const btn=$('sendbtn');btn.disabled=true;btn.textContent="SENT ✓";$('after').className="after ok";$('after').innerHTML="<b>Request received.</b>";$('after').hidden=false};
+    if($('website').value||Date.now()-T0<4000){fakeOk();return}
     const need=["company","name","phone","addr","permit","insp","date"].filter(k=>!$(k).value.trim());
     if(need.length){const el=(need[0]==="insp"&&$('insp').hidden)?$('inspsel'):$(need[0]);el.focus();el.setCustomValidity("Required");el.reportValidity();el.setCustomValidity("");return}
     try{["company","name","phone","email"].forEach(k=>localStorage.setItem("ais-req-"+k,$(k).value))}catch(e){}
@@ -193,6 +198,8 @@
           const u=await fetch(SB_URL+"/storage/v1/object/files/"+path,{method:"POST",headers:{"apikey":SB_KEY,"Authorization":"Bearer "+SB_KEY,"Content-Type":"image/jpeg","x-upsert":"false"},body:PH[i].blob});
           if(!u.ok)throw new Error("photo "+u.status);row.photos.push(path)}
         btn.textContent="SENDING…"}
+      const junk=!/\d/.test(row.address)&&!/\d/.test(row.permit);
+      if(junk){fakeOk();return}
       const r=await fetch(SB_URL+"/rest/v1/requests",{method:"POST",headers:{"apikey":SB_KEY,"Authorization":"Bearer "+SB_KEY,"Content-Type":"application/json","Prefer":"return=minimal"},body:JSON.stringify(row)});
       if(!r.ok)throw new Error("status "+r.status);
       try{const kind={req:"New request",rs:"Reschedule",cx:"Cancellation"}[MODE];const dd=new Date(row.requested_date+"T12:00").toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"});
