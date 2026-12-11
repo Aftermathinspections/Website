@@ -2,7 +2,7 @@
    Fills the county's own form pages (forms/monroe-report.pdf, forms/monroe-cert.pdf)
    with job + inspection data and Luigi's signature, then hands back a PDF to upload to Oracle. */
 const PP={firm:"Aftermath Inspection Services LLC",name:"Luigi Vaccaro",addr:"Summerland Key, FL 33042",
-  lic:"BU2239 (Bldg Code Admin) / BN7700",phone:"305-900-7529",email:"Luigi@aftermathinspections.com",
+  lic:"BU2239 / BN7700 / RPX370 / PX4681",phone:"305-900-7529",email:"Luigi@aftermathinspections.com",
   byLine:"LUIGI VACCARO, BU2239",certName:"LUIGI VACCARO, Building Code Administrator BU2239"};
 const SIG_PATH="sig/signature.png";
 const FINAL_CODES=/^(199|291|292|293|294|295|296|297|399|499|599|699|798|799|891|892)$/;
