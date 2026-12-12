@@ -5,21 +5,29 @@
 <title>AIS live radar</title>
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script>
+(function(){var q=new URLSearchParams(location.search),W=+q.get('w')||440;
+var m=document.createElement('meta');m.name='viewport';m.content='width='+W+', initial-scale=1, user-scalable=no';document.head.appendChild(m);
+function u(){var d=document.documentElement,w=d.clientWidth||innerWidth,h=d.clientHeight||innerHeight;
+d.style.setProperty('--vw',(w/100)+'px');d.style.setProperty('--vh',(h/100)+'px');d.style.setProperty('--vmin',(Math.min(w,h)/100)+'px');
+if(q.get('debug')){var b=document.getElementById('dbg');if(!b){b=document.createElement('div');b.id='dbg';b.style.cssText='position:fixed;left:0;bottom:0;z-index:9999;background:#000;color:#0f0;font:bold 14px monospace;padding:4px';document.documentElement.appendChild(b)}b.textContent='cw '+w+' ch '+h+' iw '+innerWidth+' ih '+innerHeight+' dpr '+devicePixelRatio}}
+u();addEventListener('resize',u);addEventListener('load',u);setInterval(u,2000);})();
+</script>
 <style>
 :root{--maroon:#8A2E35;--ink:#161616}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--ink);overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
 #map{position:absolute;inset:0;background:#0d0d0d}
 .leaflet-control-container{display:none}
-#top{position:absolute;left:0;right:0;top:0;z-index:500;display:flex;align-items:center;justify-content:space-between;gap:2vmin;padding:1.6vmin 2.4vmin;background:linear-gradient(#161616f0,#16161600);color:#fff;font-weight:800;font-size:4.2vmin;letter-spacing:.02em;pointer-events:none}
-#top b{background:var(--maroon);padding:.4vmin 1.6vmin;border-radius:.8vmin}
+#top{position:absolute;left:0;right:0;top:0;z-index:500;display:flex;align-items:center;justify-content:space-between;gap:calc(var(--vmin) * 2);padding:calc(var(--vmin) * 1.6) calc(var(--vmin) * 2.4);background:linear-gradient(#161616f0,#16161600);color:#fff;font-weight:800;font-size:calc(var(--vmin) * 4.2);letter-spacing:.02em;pointer-events:none}
+#top b{background:var(--maroon);padding:calc(var(--vmin) * .4) calc(var(--vmin) * 1.6);border-radius:calc(var(--vmin) * .8)}
 #time{font-variant-numeric:tabular-nums;font-weight:700;opacity:.95}
-#status{color:#ffb3b8;font-size:3.6vmin;display:none}
-#legend{position:absolute;left:2.4vmin;right:2.4vmin;bottom:2vmin;z-index:500;display:flex;align-items:center;gap:1.4vmin;color:#fff;font-size:3vmin;font-weight:700;text-shadow:0 0 .6vmin #000}
-#legend i{flex:1;height:1.8vmin;border-radius:1vmin;background:linear-gradient(90deg,#04e9e7,#019ff4,#0300f4,#02fd02,#01c501,#008e00,#fdf802,#e5bc00,#fd9500,#fd0000,#d40000,#bc0000,#f800fd,#9854c6)}
-.me{width:6vmin;height:6vmin;position:relative}
-.me:before{content:"";position:absolute;inset:1.4vmin;border-radius:50%;background:var(--maroon);border:.6vmin solid #fff;box-shadow:0 0 1.2vmin #000}
-.me:after{content:"";position:absolute;inset:0;border-radius:50%;border:.5vmin solid #fff;animation:p 2s ease-out infinite}
+#status{color:#ffb3b8;font-size:calc(var(--vmin) * 3.6);display:none}
+#legend{position:absolute;left:calc(var(--vmin) * 2.4);right:calc(var(--vmin) * 2.4);bottom:calc(var(--vmin) * 2);z-index:500;display:flex;align-items:center;gap:calc(var(--vmin) * 1.4);color:#fff;font-size:calc(var(--vmin) * 3);font-weight:700;text-shadow:0 0 calc(var(--vmin) * .6) #000}
+#legend i{flex:1;height:calc(var(--vmin) * 1.8);border-radius:calc(var(--vmin) * 1);background:linear-gradient(90deg,#04e9e7,#019ff4,#0300f4,#02fd02,#01c501,#008e00,#fdf802,#e5bc00,#fd9500,#fd0000,#d40000,#bc0000,#f800fd,#9854c6)}
+.me{width:calc(var(--vmin) * 6);height:calc(var(--vmin) * 6);position:relative}
+.me:before{content:"";position:absolute;inset:calc(var(--vmin) * 1.4);border-radius:50%;background:var(--maroon);border:calc(var(--vmin) * .6) solid #fff;box-shadow:0 0 calc(var(--vmin) * 1.2) #000}
+.me:after{content:"";position:absolute;inset:0;border-radius:50%;border:calc(var(--vmin) * .5) solid #fff;animation:p 2s ease-out infinite}
 @keyframes p{from{transform:scale(.4);opacity:1}to{transform:scale(1.6);opacity:0}}
 </style>
 </head>
