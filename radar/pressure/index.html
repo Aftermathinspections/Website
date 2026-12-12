@@ -33,7 +33,7 @@ body{display:flex;flex-direction:column}
 <script>
 {
 const q = new URLSearchParams(location.search);
-const unit = (q.get('unit') || 'in').toLowerCase();       // in or mb
+const unit = (q.get('unit') || 'mb').toLowerCase();       // in or mb
 const fixed = q.has('lat') && q.has('lon');
 const pullKey = q.get('rtirl') || q.get('key');
 let pos = null;
