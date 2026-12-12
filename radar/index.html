@@ -5,144 +5,166 @@
 <meta name="viewport" content="width=440, initial-scale=1, user-scalable=no">
 <title>AIS live radar</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script>
-(function(){var q=new URLSearchParams(location.search),W=+q.get('w')||440;
-var m=document.createElement('meta');m.name='viewport';m.content='width='+W+', initial-scale=1, user-scalable=no';document.head.appendChild(m);
-function u(){var d=document.documentElement,w=d.clientWidth||innerWidth,h=d.clientHeight||innerHeight;
-d.style.setProperty('--vw',(w/100)+'px');d.style.setProperty('--vh',(h/100)+'px');d.style.setProperty('--vmin',(Math.min(w,h)/100)+'px');
-if(q.get('debug')){var b=document.getElementById('dbg');if(!b){b=document.createElement('div');b.id='dbg';b.style.cssText='position:fixed;left:0;bottom:0;z-index:9999;background:#000;color:#0f0;font:bold 14px monospace;padding:4px';document.documentElement.appendChild(b)}b.textContent='cw '+w+' ch '+h+' iw '+innerWidth+' ih '+innerHeight+' dpr '+devicePixelRatio}}
-u();addEventListener('resize',u);addEventListener('load',u);setInterval(u,2000);})();
-</script>
 <style>
-:root{--maroon:#8A2E35;--ink:#161616}
+:root{--maroon:#8A2E35;--u:4.4px}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--ink);overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
-#map{position:absolute;inset:0;background:#0d0d0d}
-.leaflet-control-container{display:none}
-#top{position:absolute;left:0;right:0;top:0;z-index:500;display:flex;align-items:center;justify-content:space-between;gap:calc(var(--vmin) * 2);padding:calc(var(--vmin) * 1.6) calc(var(--vmin) * 2.4);background:linear-gradient(#161616f0,#16161600);color:#fff;font-weight:800;font-size:calc(var(--vmin) * 4.2);letter-spacing:.02em;pointer-events:none}
-#top b{background:var(--maroon);padding:calc(var(--vmin) * .4) calc(var(--vmin) * 1.6);border-radius:calc(var(--vmin) * .8)}
-#time{font-variant-numeric:tabular-nums;font-weight:700;opacity:.95}
-#status{color:#ffb3b8;font-size:calc(var(--vmin) * 3.6);display:none}
-#legend{position:absolute;left:calc(var(--vmin) * 2.4);right:calc(var(--vmin) * 2.4);bottom:calc(var(--vmin) * 2);z-index:500;display:flex;align-items:center;gap:calc(var(--vmin) * 1.4);color:#fff;font-size:calc(var(--vmin) * 3);font-weight:700;text-shadow:0 0 calc(var(--vmin) * .6) #000}
-#legend i{flex:1;height:calc(var(--vmin) * 1.8);border-radius:calc(var(--vmin) * 1);background:linear-gradient(90deg,#04e9e7,#019ff4,#0300f4,#02fd02,#01c501,#008e00,#fdf802,#e5bc00,#fd9500,#fd0000,#d40000,#bc0000,#f800fd,#9854c6)}
-.me{width:calc(var(--vmin) * 6);height:calc(var(--vmin) * 6);position:relative}
-.me:before{content:"";position:absolute;inset:calc(var(--vmin) * 1.4);border-radius:50%;background:var(--maroon);border:calc(var(--vmin) * .6) solid #fff;box-shadow:0 0 calc(var(--vmin) * 1.2) #000}
-.me:after{content:"";position:absolute;inset:0;border-radius:50%;border:calc(var(--vmin) * .5) solid #fff;animation:p 2s ease-out infinite}
+html,body{margin:0;padding:0;background:#161616;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
+#stage{position:absolute;left:0;top:0;width:440px;height:440px;overflow:hidden;background:#1b1b1d}
+.layer{position:absolute;left:0;top:0;width:100%;height:100%}
+.layer img{position:absolute;width:256px;height:256px;-webkit-user-drag:none}
+.radar{opacity:0}
+.radar.on{opacity:.78}
+#warn{position:absolute;left:0;top:0}
+#me{position:absolute;left:50%;top:50%;width:calc(var(--u)*6);height:calc(var(--u)*6);margin:calc(var(--u)*-3) 0 0 calc(var(--u)*-3)}
+#me:before{content:"";position:absolute;inset:calc(var(--u)*1.3);border-radius:50%;background:var(--maroon);border:calc(var(--u)*.6) solid #fff;box-shadow:0 0 calc(var(--u)*1.2) #000}
+#me:after{content:"";position:absolute;inset:0;border-radius:50%;border:calc(var(--u)*.5) solid #fff;animation:p 2s ease-out infinite}
 @keyframes p{from{transform:scale(.4);opacity:1}to{transform:scale(1.6);opacity:0}}
+#top{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;padding:calc(var(--u)*1.4) calc(var(--u)*2.2);background:linear-gradient(#161616f0,#16161600);color:#fff;font-weight:800;font-size:calc(var(--u)*4.2)}
+#status{color:#ffb3b8;font-size:calc(var(--u)*3.6)}
+#legend{position:absolute;left:calc(var(--u)*2.4);right:calc(var(--u)*2.4);bottom:calc(var(--u)*2);display:flex;align-items:center;gap:calc(var(--u)*1.4);color:#fff;font-size:calc(var(--u)*3);font-weight:700;text-shadow:0 0 4px #000}
+#legend i{flex:1;height:calc(var(--u)*1.8);border-radius:9px;background:linear-gradient(90deg,#04e9e7,#019ff4,#0300f4,#02fd02,#01c501,#008e00,#fdf802,#e5bc00,#fd9500,#fd0000,#d40000,#bc0000,#f800fd,#9854c6)}
+#ver{position:absolute;right:3px;bottom:1px;color:#ffffff55;font-size:9px}
 </style>
 </head>
 <body>
-<div id="map"></div>
-<div id="top"><span id="status"></span><span id="time"></span></div>
-<div id="legend"><span>Light</span><i></i><span>Heavy</span></div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<div id="stage">
+  <div id="base" class="layer"></div>
+  <div id="radars" class="layer"></div>
+  <canvas id="warn"></canvas>
+  <div id="labels" class="layer"></div>
+  <div id="me"></div>
+  <div id="top"><span id="status"></span><span id="time"></span></div>
+  <div id="legend"><span>Light</span><i></i><span>Heavy</span></div>
+  <div id="ver">v5</div>
+</div>
 <script>
 {
 const q = new URLSearchParams(location.search);
 const num = (k, d) => { const v = parseFloat(q.get(k)); return isFinite(v) ? v : d; };
-const zoom = num('z', 8);
+const stage = document.getElementById('stage');
+let W = 440, H = 440;
+function size() {
+  const d = document.documentElement;
+  W = num('w', 0) || d.clientWidth || innerWidth || 440;
+  H = num('h', 0) || d.clientHeight || innerHeight || 440;
+  stage.style.width = W + 'px'; stage.style.height = H + 'px';
+  d.style.setProperty('--u', (Math.min(W, H) / 100) + 'px');
+  if (q.get('debug')) say('w' + W + ' h' + H + ' iw' + innerWidth + ' dpr' + devicePixelRatio);
+}
+const Z = Math.round(num('z', 8));
 const loop = q.get('loop') !== '0';
 const fixed = q.has('lat') && q.has('lon');
 const pullKey = q.get('rtirl') || q.get('key');
-let saved = null;
-try { saved = JSON.parse(localStorage.getItem('ais-radar-pos')); } catch (e) {}
-const start = fixed ? [num('lat', 0), num('lon', 0)] : (saved || [num('lat', 27.8), num('lon', -81.7)]);
+const status = document.getElementById('status');
+function say(t) { status.textContent = t || ''; }
+let pos = null;
+try { pos = JSON.parse(localStorage.getItem('ais-radar-pos')); } catch (e) {}
+if (fixed) pos = [num('lat', 0), num('lon', 0)];
+if (!pos) pos = [24.65, -81.45];
 
-const map = L.map('map', { zoomControl: false, attributionControl: false, dragging: false,
-  scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, keyboard: false,
-  zoomAnimation: true, fadeAnimation: true }).setView(start, zoom);
-
+const offs = loop ? ['m50m','m40m','m30m','m20m','m10m',''] : [''];
+const labs = loop ? ['-50 min','-40 min','-30 min','-20 min','-10 min','Now'] : ['Now'];
 const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
-L.tileLayer(esri + 'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 12 }).addTo(map);
-map.createPane('labels'); map.getPane('labels').style.zIndex = 450; map.getPane('labels').style.pointerEvents = 'none';
-L.tileLayer(esri + 'World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 12, pane: 'labels' }).addTo(map);
+const iem = o => 'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913' + (o ? '-' + o : '') + '/';
+const world = 256 * Math.pow(2, Z);
+const px = lon => (lon + 180) / 360 * world;
+const py = lat => { const s = Math.sin(lat * Math.PI / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * world; };
 
-// NEXRAD composite from Iowa Environmental Mesonet: current + past frames for a loop
-const offsets = loop ? ['m50m','m40m','m30m','m20m','m10m',''] : [''];
-const labels = loop ? ['-50 min','-40 min','-30 min','-20 min','-10 min','Now'] : ['Now'];
-let layers = [];
-function buildRadar() {
-  const bust = Math.floor(Date.now() / 300000);
-  const fresh = offsets.map(o => L.tileLayer(
-    'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913' + (o ? '-' + o : '') + '/{z}/{x}/{y}.png?_=' + bust,
-    { opacity: 0, maxZoom: 12, zIndex: 5 }).addTo(map));
-  const old = layers; layers = fresh;
-  setTimeout(() => old.forEach(l => map.removeLayer(l)), 4000);
+const base = document.getElementById('base'), labels = document.getElementById('labels'), radars = document.getElementById('radars');
+let frameDivs = [];
+function tiles(cx, cy, url, yx) {
+  const x0 = Math.floor((cx - W / 2) / 256), x1 = Math.floor((cx + W / 2) / 256);
+  const y0 = Math.floor((cy - H / 2) / 256), y1 = Math.floor((cy + H / 2) / 256);
+  const n = Math.pow(2, Z); let h = '';
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+    if (y < 0 || y >= n) continue;
+    const tx = ((x % n) + n) % n;
+    const l = Math.round(x * 256 - (cx - W / 2)), t = Math.round(y * 256 - (cy - H / 2));
+    h += '<img style="left:' + l + 'px;top:' + t + 'px" src="' + url(tx, y) + '">';
+  }
+  return h;
 }
-buildRadar();
-setInterval(buildRadar, 300000);
-
-let frame = layers.length - 1;
+let drawnAt = null, bust = 0;
+function draw(force) {
+  const cx = px(pos[1]), cy = py(pos[0]);
+  if (!force && drawnAt && Math.hypot(drawnAt[0] - cx, drawnAt[1] - cy) < 6) return;
+  drawnAt = [cx, cy];
+  base.innerHTML = tiles(cx, cy, (x, y) => esri + 'World_Dark_Gray_Base/MapServer/tile/' + Z + '/' + y + '/' + x);
+  labels.innerHTML = tiles(cx, cy, (x, y) => esri + 'World_Dark_Gray_Reference/MapServer/tile/' + Z + '/' + y + '/' + x);
+  bust = Math.floor(Date.now() / 300000);
+  radars.innerHTML = offs.map(o => '<div class="layer radar">' + tiles(cx, cy, (x, y) => iem(o) + Z + '/' + x + '/' + y + '.png?_=' + bust) + '</div>').join('');
+  frameDivs = [...radars.children];
+  show();
+  drawWarnings();
+}
+let frame = offs.length - 1;
 function show() {
-  layers.forEach((l, i) => l.setOpacity(i === frame ? 0.75 : 0));
-  const t = new Date(Date.now() - (offsets.length - 1 - frame) * 600000);
-  document.getElementById('time').textContent = (labels[frame] === 'Now' ? '' : labels[frame] + '  ') +
+  frameDivs.forEach((d, i) => d.classList.toggle('on', i === frame));
+  const t = new Date(Date.now() - (offs.length - 1 - frame) * 600000);
+  document.getElementById('time').textContent = (labs[frame] === 'Now' ? '' : labs[frame] + '  ') +
     t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
-show();
 function tick() {
-  frame = (frame + 1) % layers.length; show();
-  setTimeout(tick, frame === layers.length - 1 ? 3000 : 700);
+  frame = (frame + 1) % offs.length; show();
+  setTimeout(tick, frame === offs.length - 1 ? 3000 : 700);
 }
 if (loop) setTimeout(tick, 3000);
+setInterval(() => draw(true), 300000);
 
-// NWS warnings near you (tornado red, severe t-storm yellow, flash flood green, others gray)
-const warnLayer = L.layerGroup().addTo(map);
+// NWS warning outlines
+const cv = document.getElementById('warn');
+let alerts = [];
 const colorFor = e => /Tornado/.test(e) ? '#ff2020' : /Severe Thunderstorm/.test(e) ? '#ffd400' :
-  /Flash Flood/.test(e) ? '#00e05a' : /Hurricane|Tropical/.test(e) ? '#ff5ad2' : /Marine/.test(e) ? '#ff9d00' : null;
+  /Flash Flood/.test(e) ? '#00e05a' : /Hurricane|Tropical/.test(e) ? '#ff5ad2' : null;
+function drawWarnings() {
+  cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'), cx = px(pos[1]) - W / 2, cy = py(pos[0]) - H / 2;
+  alerts.forEach(f => {
+    const col = colorFor(f.properties.event || ''); if (!col || !f.geometry) return;
+    const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : [];
+    polys.forEach(p => p.forEach(ring => {
+      g.beginPath(); ring.forEach(([lo, la], i) => { const x = px(lo) - cx, y = py(la) - cy; i ? g.lineTo(x, y) : g.moveTo(x, y); });
+      g.closePath(); g.strokeStyle = col; g.lineWidth = 3; g.stroke(); g.globalAlpha = .1; g.fillStyle = col; g.fill(); g.globalAlpha = 1;
+    }));
+  });
+}
 async function loadWarnings() {
-  const c = map.getCenter();
   try {
-    const r = await fetch('https://api.weather.gov/alerts/active?status=actual&point=' + c.lat.toFixed(3) + ',' + c.lng.toFixed(3));
-    const j = await r.json();
-    warnLayer.clearLayers();
-    (j.features || []).forEach(f => {
-      const col = colorFor(f.properties.event || '');
-      if (f.geometry && col) L.geoJSON(f.geometry, { style: { color: col, weight: 3, fill: true, fillOpacity: .08 } }).addTo(warnLayer);
-    });
+    const r = await fetch('https://api.weather.gov/alerts/active?status=actual&point=' + pos[0].toFixed(3) + ',' + pos[1].toFixed(3));
+    alerts = (await r.json()).features || []; drawWarnings();
   } catch (e) {}
 }
-
-// Your position
-const sz = Math.round(Math.min(innerWidth, innerHeight) * 0.06);
-const me = L.marker(start, { icon: L.divIcon({ className: '', html: '<div class="me"></div>', iconSize: [sz, sz], iconAnchor: [sz / 2, sz / 2] }), interactive: false });
-const status = document.getElementById('status');
-function say(t) { status.textContent = t; status.style.display = t ? 'inline' : 'none'; }
-let lastWarn = 0, have = false;
-function moveTo(lat, lon) {
+let lastWarn = 0;
+function setPos(lat, lon) {
   if (!isFinite(lat) || !isFinite(lon)) return;
-  have = true; say('');
-  me.setLatLng([lat, lon]); if (!map.hasLayer(me)) me.addTo(map);
-  map.panTo([lat, lon], { animate: true, duration: 1.5 });
-  try { localStorage.setItem('ais-radar-pos', JSON.stringify([lat, lon])); } catch (e) {}
-  if (Date.now() - lastWarn > 120000) { lastWarn = Date.now(); setTimeout(loadWarnings, 1600); }
+  say(q.get('debug') ? status.textContent : '');
+  pos = [lat, lon];
+  try { localStorage.setItem('ais-radar-pos', JSON.stringify(pos)); } catch (e) {}
+  draw(false);
+  if (Date.now() - lastWarn > 120000) { lastWarn = Date.now(); loadWarnings(); }
 }
-setInterval(() => { lastWarn = 0; if (have || fixed) loadWarnings(); }, 180000);
+size(); draw(true); loadWarnings();
+addEventListener('resize', () => { const w = W, h = H; size(); if (w !== W || h !== H) draw(true); });
+setTimeout(() => { const w = W; size(); if (w !== W) draw(true); }, 1500);
+setInterval(() => { lastWarn = 0; loadWarnings(); }, 180000);
 
 if (fixed) {
-  moveTo(start[0], start[1]);
+  // fixed spot
 } else if (pullKey) {
   say('Connecting to GPS…');
   const s = document.createElement('script');
   s.src = 'https://cdn.jsdelivr.net/npm/@rtirl/api@1.2.5/lib/index.min.js';
-  s.onload = () => {
-    try {
-      RealtimeIRL.forPullKey(pullKey).addLocationListener(p => { if (p) moveTo(p.latitude, p.longitude); });
-    } catch (e) { say('GPS link error'); }
-  };
+  s.onload = () => { try { RealtimeIRL.forPullKey(pullKey).addLocationListener(p => p && setPos(p.latitude, p.longitude)); } catch (e) { say('GPS link error'); } };
   s.onerror = () => say('GPS link error');
   document.head.appendChild(s);
 } else if (navigator.geolocation) {
   say('Waiting for GPS…');
-  navigator.geolocation.watchPosition(
-    p => moveTo(p.coords.latitude, p.coords.longitude),
-    e => { if (!have) say(e.code === 1 ? 'GPS not allowed here' : 'No GPS signal'); },
+  navigator.geolocation.watchPosition(p => setPos(p.coords.latitude, p.coords.longitude),
+    e => say(e.code === 1 ? 'GPS not allowed here' : 'No GPS signal'),
     { enableHighAccuracy: true, maximumAge: 15000, timeout: 30000 });
 } else {
   say('GPS not available here');
 }
-if (!have) { me.addTo(map); loadWarnings(); }
 }
 </script>
 </body>
