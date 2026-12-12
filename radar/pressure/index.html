@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIS pressure</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--maroon:#8A2E35;--ink:#161616}
+html,body{margin:0;height:100%;background:transparent;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;color:#fff}
+body{display:flex;flex-direction:column}
+#hd{flex:none;height:11.8vh;display:flex;align-items:center;background:#161616f0;border-left:6vw solid var(--maroon);padding-left:5vw;font-weight:900;font-size:12vw;letter-spacing:.01em}
+#bd{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.2vh;background:#161616e6;border-bottom:1.1vh solid var(--maroon);text-align:center;font-weight:800}
+#val{font-size:25vw;line-height:1;font-variant-numeric:tabular-nums}
+#unit{font-size:9vw;font-weight:700;opacity:.8;margin-top:-.5vh}
+#arr{font-size:30vw;line-height:1;margin-top:1.5vh}
+#word{font-size:13vw;line-height:1.1}
+#amt{font-size:9.5vw;font-weight:700;opacity:.9}
+.fall{color:#ff6b6b}.fast{color:#ff2a2a}.rise{color:#62d6ff}.steady{color:#fff}
+</style>
+</head>
+<body>
+<div id="hd">PRESSURE</div>
+<div id="bd"><span id="val">--.--</span><span id="unit"></span><span id="arr"></span><span id="word"></span><span id="amt"></span></div>
+<script>
+{
+const q = new URLSearchParams(location.search);
+const unit = (q.get('unit') || 'in').toLowerCase();       // in or mb
+const fixed = q.has('lat') && q.has('lon');
+const pullKey = q.get('rtirl') || q.get('key');
+let pos = null;
+try { pos = JSON.parse(localStorage.getItem('ais-radar-pos')); } catch (e) {}
+if (fixed) pos = [parseFloat(q.get('lat')), parseFloat(q.get('lon'))];
+
+const $ = id => document.getElementById(id);
+function render(now, change3h) {
+  if (!isFinite(now)) return;
+  $('val').textContent = unit === 'mb' ? (now / 100).toFixed(0) : (now / 3386.389).toFixed(2);
+  $('unit').textContent = unit === 'mb' ? 'mb' : 'inHg';
+  const a = $('arr'), w = $('word'), m = $('amt');
+  if (!isFinite(change3h)) { a.textContent = w.textContent = m.textContent = ''; return; }
+  const mb = change3h / 100;
+  const amt = unit === 'mb' ? Math.abs(mb).toFixed(1) + ' mb' : Math.abs(change3h / 3386.389).toFixed(2) + '"';
+  let cls, arrow, word;
+  if (mb <= -3) { cls = 'fast'; arrow = '▼'; word = 'Falling fast'; }
+  else if (mb <= -1) { cls = 'fall'; arrow = '▼'; word = 'Falling'; }
+  else if (mb >= 1) { cls = 'rise'; arrow = '▲'; word = 'Rising'; }
+  else { cls = 'steady'; arrow = '◆'; word = 'Steady'; }
+  a.className = w.className = cls;
+  a.textContent = arrow; w.textContent = word;
+  m.textContent = (cls === 'steady' ? '' : (mb < 0 ? '−' : '+') + amt + ' ') + 'in 3 hr';
+}
+
+// Open-Meteo: current sea-level pressure plus the last few hours for the trend
+async function openMeteo(lat, lon) {
+  const u = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat.toFixed(3) + '&longitude=' + lon.toFixed(3) +
+    '&current=pressure_msl&hourly=pressure_msl&past_hours=5&forecast_hours=1&timezone=GMT';
+  const j = await (await fetch(u)).json();
+  const now = j.current.pressure_msl * 100;
+  const times = j.hourly.time, vals = j.hourly.pressure_msl;
+  const target = Date.parse(j.current.time + 'Z') - 3 * 3600e3;
+  let best = null, bd = Infinity;
+  times.forEach((t, i) => { const d = Math.abs(Date.parse(t + 'Z') - target); if (vals[i] != null && d < bd) { bd = d; best = vals[i]; } });
+  return [now, best == null || bd > 1800e3 ? NaN : now - best * 100];
+}
+// NWS nearest station (real observation), used first when available
+let station = null, stationFor = null;
+async function nws(lat, lon) {
+  const key = lat.toFixed(2) + ',' + lon.toFixed(2);
+  if (!station || stationFor !== key) {
+    const p = await (await fetch('https://api.weather.gov/points/' + lat.toFixed(4) + ',' + lon.toFixed(4))).json();
+    const s = await (await fetch(p.properties.observationStations)).json();
+    station = s.features[0].properties.stationIdentifier; stationFor = key;
+  }
+  const start = new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 19) + 'Z';
+  const o = await (await fetch('https://api.weather.gov/stations/' + station + '/observations?start=' + start)).json();
+  const obs = o.features.map(f => [Date.parse(f.properties.timestamp), (f.properties.seaLevelPressure || {}).value ?? (f.properties.barometricPressure || {}).value])
+    .filter(x => x[1] != null).sort((a, b) => b[0] - a[0]);
+  if (!obs.length || Date.now() - obs[0][0] > 2 * 3600e3) throw 'stale';
+  const now = obs[0][1], tgt = obs[0][0] - 3 * 3600e3;
+  let best = null, bd = Infinity;
+  obs.forEach(x => { const d = Math.abs(x[0] - tgt); if (d < bd) { bd = d; best = x[1]; } });
+  return [now, bd > 45 * 60e3 ? NaN : now - best];
+}
+const src = (q.get('source') || 'nws').toLowerCase();
+async function update() {
+  if (!pos) return;
+  const [lat, lon] = pos;
+  try {
+    if (src === 'model') throw 'model';
+    render(...await nws(lat, lon));
+  } catch (e) {
+    try { render(...await openMeteo(lat, lon)); } catch (e2) {}
+  }
+}
+let last = 0;
+function setPos(lat, lon) {
+  if (!isFinite(lat) || !isFinite(lon)) return;
+  const moved = !pos || Math.hypot(pos[0] - lat, pos[1] - lon) > 0.1;
+  pos = [lat, lon];
+  try { localStorage.setItem('ais-radar-pos', JSON.stringify(pos)); } catch (e) {}
+  if (moved || Date.now() - last > 300000) { last = Date.now(); update(); }
+}
+update();
+setInterval(() => { last = Date.now(); update(); }, 300000);
+
+if (!fixed && pullKey) {
+  const s = document.createElement('script');
+  s.src = 'https://cdn.jsdelivr.net/npm/@rtirl/api@1.2.5/lib/index.min.js';
+  s.onload = () => { try { RealtimeIRL.forPullKey(pullKey).addLocationListener(p => p && setPos(p.latitude, p.longitude)); } catch (e) {} };
+  document.head.appendChild(s);
+} else if (!fixed && navigator.geolocation) {
+  navigator.geolocation.watchPosition(p => setPos(p.coords.latitude, p.coords.longitude), () => {}, { maximumAge: 60000, timeout: 30000 });
+}
+}
+</script>
+</body>
+</html>
