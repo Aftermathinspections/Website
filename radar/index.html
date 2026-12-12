@@ -2,7 +2,6 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AIS live radar</title>
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -12,10 +11,10 @@
 html,body{margin:0;height:100%;background:var(--ink);overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
 #map{position:absolute;inset:0;background:#0d0d0d}
 .leaflet-control-container{display:none}
-#top{position:absolute;left:0;right:0;top:0;z-index:500;display:flex;align-items:center;justify-content:flex-end;gap:2vmin;padding:1.6vmin 2.4vmin;background:linear-gradient(#161616f0,#16161600);color:#fff;font-weight:800;font-size:4.2vmin;letter-spacing:.02em;pointer-events:none}
+#top{position:absolute;left:0;right:0;top:0;z-index:500;display:flex;align-items:center;justify-content:space-between;gap:2vmin;padding:1.6vmin 2.4vmin;background:linear-gradient(#161616f0,#16161600);color:#fff;font-weight:800;font-size:4.2vmin;letter-spacing:.02em;pointer-events:none}
 #top b{background:var(--maroon);padding:.4vmin 1.6vmin;border-radius:.8vmin}
 #time{font-variant-numeric:tabular-nums;font-weight:700;opacity:.95}
-#status{position:absolute;left:50%;bottom:9vmin;transform:translateX(-50%);z-index:500;background:#161616e6;color:#fff;font-size:3.6vmin;font-weight:700;padding:1vmin 2.4vmin;border-radius:1vmin;border:.3vmin solid var(--maroon);display:none;white-space:nowrap}
+#status{color:#ffb3b8;font-size:3.6vmin;display:none}
 #legend{position:absolute;left:2.4vmin;right:2.4vmin;bottom:2vmin;z-index:500;display:flex;align-items:center;gap:1.4vmin;color:#fff;font-size:3vmin;font-weight:700;text-shadow:0 0 .6vmin #000}
 #legend i{flex:1;height:1.8vmin;border-radius:1vmin;background:linear-gradient(90deg,#04e9e7,#019ff4,#0300f4,#02fd02,#01c501,#008e00,#fdf802,#e5bc00,#fd9500,#fd0000,#d40000,#bc0000,#f800fd,#9854c6)}
 .me{width:6vmin;height:6vmin;position:relative}
@@ -26,8 +25,7 @@ html,body{margin:0;height:100%;background:var(--ink);overflow:hidden;font-family
 </head>
 <body>
 <div id="map"></div>
-<div id="top"><span id="time"></span></div>
-<div id="status"></div>
+<div id="top"><span id="status"></span><span id="time"></span></div>
 <div id="legend"><span>Light</span><i></i><span>Heavy</span></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -101,7 +99,7 @@ async function loadWarnings() {
 const sz = Math.round(Math.min(innerWidth, innerHeight) * 0.06);
 const me = L.marker(start, { icon: L.divIcon({ className: '', html: '<div class="me"></div>', iconSize: [sz, sz], iconAnchor: [sz / 2, sz / 2] }), interactive: false });
 const status = document.getElementById('status');
-function say(t) { status.textContent = t; status.style.display = t ? 'block' : 'none'; }
+function say(t) { status.textContent = t; status.style.display = t ? 'inline' : 'none'; }
 let lastWarn = 0, have = false;
 function moveTo(lat, lon) {
   if (!isFinite(lat) || !isFinite(lon)) return;
