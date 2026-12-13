@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AIS promo</title>
+<meta name="robots" content="noindex">
+<style>
+html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden}
+#ad{position:fixed;inset:0;background:#161616;opacity:0;transition:opacity .6s}
+#ad.on{opacity:1}
+#ad img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .5s}
+#ad img.on{opacity:1}
+</style>
+</head>
+<body>
+<div id="ad"></div>
+<script>
+{
+// ?every=10 (minutes between ads)  ?secs=20 (ad length)  ?slides=1,2,3,12,16  ?test=1 (play right away)
+const q = new URLSearchParams(location.search);
+const every = Math.max(0.5, parseFloat(q.get('every')) || 10) * 60000;
+const secs = Math.max(4, parseFloat(q.get('secs')) || 20) * 1000;
+const list = (q.get('slides') || '1,2,3,12,16').split(',').map(n => parseInt(n, 10)).filter(n => n >= 1 && n <= 16);
+const ad = document.getElementById('ad');
+const imgs = list.map(n => { const i = new Image(); i.src = n + '.jpg'; ad.appendChild(i); return i; });
+let playing = false;
+function play() {
+  if (playing || !imgs.length) return;
+  playing = true; ad.classList.add('on');
+  const per = secs / imgs.length;
+  imgs.forEach((im, k) => {
+    setTimeout(() => { imgs.forEach(x => x.classList.remove('on')); im.classList.add('on'); }, k * per);
+  });
+  setTimeout(() => { ad.classList.remove('on'); imgs.forEach(x => x.classList.remove('on')); playing = false; }, secs);
+}
+if (q.get('test')) setTimeout(play, 1500);
+setInterval(play, every);
+}
+</script>
+</body>
+</html>
