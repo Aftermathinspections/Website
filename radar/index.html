@@ -35,7 +35,7 @@ html,body{margin:0;padding:0;background:#161616;overflow:hidden;font-family:-app
   <div id="me"></div>
   <div id="top"><span id="status"></span><span id="time"></span></div>
   <div id="legend"><span>Light</span><i></i><span>Heavy</span></div>
-  <div id="ver">v5</div>
+  <div id="ver">v7</div>
 </div>
 <script>
 {
@@ -51,7 +51,7 @@ function size() {
   d.style.setProperty('--u', (Math.min(W, H) / 100) + 'px');
   if (q.get('debug')) say('w' + W + ' h' + H + ' iw' + innerWidth + ' dpr' + devicePixelRatio);
 }
-const Z = Math.round(num('z', 8));
+const Z = Math.round(num('z', ({ wide: 6, state: 7, close: 8 })[(q.get('zoom') || '').toLowerCase()] || 8));
 const loop = q.get('loop') !== '0';
 const fixed = q.has('lat') && q.has('lon');
 const pullKey = q.get('rtirl') || q.get('key');
