@@ -213,7 +213,7 @@ body.offmode .office{display:block}
 .cap{margin-top:12px;height:14px;background:#EEE;position:relative}.cap i{position:absolute;inset:0 auto 0 0;background:var(--slate)}.cap i.over{background:var(--fail)}.cap i.hit{background:var(--pass)}
 .cap em{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
 .capl{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:4px}
-.olist{list-style:none;margin:0;padding:0}.olist li{padding:8px 0;border-top:1px solid #EFEDE8;font-size:14.5px;display:flex;gap:10px;align-items:baseline}.olist li:first-child{border-top:0}
+.olist{list-style:none;margin:0;padding:0}.olist li{padding:8px 0;border-top:1px solid #EFEDE8;font-size:14.5px;display:flex;gap:10px;align-items:baseline}.olist li:first-child{border-top:0}.olist li{flex-wrap:wrap}.cmail .edbtn{min-height:36px;padding:0 10px;font-size:13px}
 .olist .m{color:var(--mute);font-size:13px}.olist .r{margin-left:auto;font-weight:700;white-space:nowrap}
 .olist .hot{color:var(--fail);font-weight:800;font-size:12px;letter-spacing:.08em}
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;align-items:end;height:150px;margin-top:6px}
@@ -867,10 +867,10 @@ function bootFail(){setSync("off","No connection. Open the app again once you ha
 render();
 
 </script>
-<script src="county.js?v=2026-12-14a"></script>
+<script src="county.js?v=2026-12-14b"></script>
 <script>
 /* Update check: version.txt holds the newest build; if it differs from APPV, show the update bar. */
-const APPV="2026-12-14a";
+const APPV="2026-12-14b";
 async function checkUpdate(){try{const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(v&&v!==APPV)document.getElementById("updbar").hidden=false}catch(e){}}
 document.getElementById("updbar").onclick=async()=>{try{if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs)await r.update()}const ks=await caches.keys();for(const k of ks)if(k.startsWith("ais-field-shell"))await caches.delete(k)}catch(e){}location.replace(location.pathname+"?v="+Date.now())};
 checkUpdate();setInterval(checkUpdate,10*60*1000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkUpdate()});

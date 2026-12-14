@@ -9,6 +9,10 @@ const FINAL_CODES=/^(199|291|292|293|294|295|296|297|399|499|599|699|798|799|891
 let SIG_STATE=null, SIG_BYTES=null, CTY_BUSY=null;
 
 const JURS=["Monroe County","City of Key West","City of Marathon","Islamorada","City of Key Colony Beach","City of Layton","Collier County","Lee County"];
+const JUR_EMAIL_DEF={"City of Key West":"permittech@cityofkeywest-fl.gov"};
+function ctyJurEmail(jur){try{const o=JSON.parse(localStorage.getItem("ais-jur-email")||"{}");if(o[jur]!==undefined)return o[jur]}catch(e){}return JUR_EMAIL_DEF[jur]||""}
+function ctySetJurEmail(jur,v){let o={};try{o=JSON.parse(localStorage.getItem("ais-jur-email")||"{}")}catch(e){}o[jur]=v;try{localStorage.setItem("ais-jur-email",JSON.stringify(o))}catch(e){}}
+let CTY_MAIL=null;
 function ctyJur(j){if(!j)return"Monroe County";const t=String(j.jurisdiction||"").trim();
   const kw=/key\s*west/i.test([j.area,j.address].join(" "))&&!/stock\s*island/i.test([j.area,j.address].join(" "));
   if(t&&!(kw&&/^monroe/i.test(t))){const m=JURS.find(x=>x.toLowerCase()===t.toLowerCase());if(m)return m;if(/collier/i.test(t))return"Collier County";if(/\blee\b/i.test(t))return"Lee County";if(/key west/i.test(t))return"City of Key West";return t}
@@ -102,7 +106,8 @@ function ctyPanels(){const R=RAW||{jobs:[],insp:[]},jobs=R.jobs||[],ins=R.insp||
     return`<li><div><b>${esc(j.address||"")}</b> · ${esc([i.code,i.name].filter(Boolean).join(" "))}<br><span class="m"><b class="jur">${esc(ctyJur(j))}</b> · Permit ${esc(j.permit||"")} · ${ctyD(i.done_at)} · <b style="color:${RC[i.result]||"inherit"}">${RL[i.result]||esc(i.result)}</b></span>
       ${m.length?`<br><span class="ctyflag">Missing ${m.join(" and ")}. Add it on the job's Inspection tab.</span>`:""}
       ${p.state==="no"?`<br><span class="ctyflag red">Contractor papers: ${esc(p.why)}. Form says NO; county will cancel until current.</span>`:p.state==="unknown"?`<br><span class="ctyflag">Contractor papers: ${esc(p.why)}. Form says YES; check before uploading.</span>`:""}</div>
-      <div class="cbtns"><button class="edbtn" data-crep="${esc(i.id)}">${CTY_BUSY===i.id?"Making PDF…":"View / Download"}</button><button class="edbtn" data-cup="${esc(i.id)}">Mark uploaded</button></div></li>`}).join("");
+      <div class="cbtns"><button class="edbtn" data-crep="${esc(i.id)}">${CTY_BUSY===i.id?"Making PDF…":"View / Download"}</button><button class="edbtn" data-cup="${esc(i.id)}">Mark uploaded</button></div>
+      ${ctyJur(j)!=="Monroe County"?`<div class="cmail" style="flex-basis:100%;margin-top:6px"><button class="edbtn" data-cmail="${esc(i.id)}" style="${CTY_MAIL&&CTY_MAIL.id===i.id?"background:var(--maroon);color:#fff;border-color:var(--maroon)":""}">${CTY_BUSY==="m"+i.id?"Getting email ready…":CTY_MAIL&&CTY_MAIL.id===i.id?"Tap to open Mail ›":"Email to "+esc(ctyJur(j).replace(/^City of /,""))}</button> <span class="m" style="font-size:12.5px">to ${esc(ctyJurEmail(ctyJur(j))||"(no address set)")} · <a href="#" data-cmailset="${esc(ctyJur(j))}">change</a></span></div>`:""}</li>`}).join("");
   const certLi=certs.map(j=>{const ps=ins.filter(i=>i.job_id===j.id&&i.result==="pass"&&i.done_at),fin=ps.some(ctyIsFinal),m=miss(j);
     return`<li><div><b>${esc(j.address||"")}</b> · Permit ${esc(j.permit||"")}<br><span class="m"><b class="jur">${esc(ctyJur(j))}</b> · ${ps.length} passed inspection${ps.length===1?"":"s"} listed · </span>${fin?`<b style="color:var(--pass)">READY: final passed</b>`:`<span class="m">running list, not final yet</span>`}
       ${m.length?`<br><span class="ctyflag">Missing ${m.join(" and ")}.</span>`:""}</div>
@@ -117,6 +122,21 @@ function ctyBind(el){ctyCheckSig();
   el.querySelectorAll("[data-ccert]").forEach(b=>b.onclick=async()=>{const id=b.dataset.ccert;if(CTY_BUSY)return;CTY_BUSY=id;b.textContent="Making PDF…";
     try{const j=(RAW.jobs||[]).find(x=>x.id===id)||{};ctySave(await ctyCertPdf(id),`${ctyFile(ctyJur(j))}-PP-Certificate_${ctyFile(j.permit)}.pdf`)}
     catch(e){console.error(e);toast("Couldn't make the PDF: "+(e.message||e))}CTY_BUSY=null;renderOffice()});
+  el.querySelectorAll("[data-cmailset]").forEach(a=>a.onclick=e=>{e.preventDefault();const jur=a.dataset.cmailset;const v=prompt("Email address for "+jur+" inspection reports:",ctyJurEmail(jur));if(v===null)return;ctySetJurEmail(jur,v.trim());toast("Saved");renderOffice()});
+  el.querySelectorAll("[data-cmail]").forEach(b=>b.onclick=async()=>{const id=b.dataset.cmail;const i=(RAW.insp||[]).find(x=>x.id===id);if(!i)return;const j=(RAW.jobs||[]).find(x=>x.id===i.job_id)||{};const jur=ctyJur(j),to=ctyJurEmail(jur);
+    if(CTY_MAIL&&CTY_MAIL.id===id){const m=CTY_MAIL;CTY_MAIL=null;
+      try{if(to&&navigator.clipboard)navigator.clipboard.writeText(to).catch(()=>{})}catch(e){}
+      if(navigator.canShare&&navigator.canShare({files:[m.file]})){try{await navigator.share({files:[m.file],title:m.subject,text:m.text});toast(to?"Address copied: tap the To line and Paste":"Sent to the share sheet")}catch(e){if(e&&e.name!=="AbortError")toast("Couldn't open Mail: "+(e.message||e))}}
+      else{ctySave(m.bytes,m.file.name);location.href="mailto:"+encodeURIComponent(to)+"?subject="+encodeURIComponent(m.subject)+"&body="+encodeURIComponent(m.text+"\n\n(Attach the PDF that just downloaded.)")}
+      renderOffice();if(!i.county_up_at&&confirm("Mark this report as uploaded / sent?")){const now=new Date().toISOString();const{error}=await sb.from("inspections").update({county_up_at:now}).eq("id",id);if(!error){i.county_up_at=now;renderOffice()}}
+      return}
+    if(CTY_BUSY)return;CTY_BUSY="m"+id;renderOffice();
+    try{const bytes=await ctyReportPdf(i);const name=`${ctyFile(jur)}-PP-Report_${ctyFile(j.permit)}_${ctyFile(i.name||i.code||"insp")}_${ctyD(i.done_at).replace(/\//g,"-")}.pdf`;
+      const subject=`Private Provider Inspection Report - ${j.permit||""} - ${j.address||""} - ${i.name||""} - ${ctyD(i.done_at)}`;
+      const text=`Good day,\n\nAttached is the private provider inspection report for:\nPermit: ${j.permit||""}\nAddress: ${[j.address,j.area].filter(Boolean).join(", ")}\nInspection: ${i.name||""}\nDate: ${ctyD(i.done_at)}\nResult: ${({pass:"Passed",fail:"Failed",partial:"Incomplete",cancelled:"Cancelled",corr:"Corrections"})[i.result]||i.result||""}\n\nThank you,\nLuigi Vaccaro, BU2239\nAftermath Inspection Services LLC\n305-900-7529\nLuigi@aftermathinspections.com`;
+      CTY_MAIL={id,bytes,file:new File([bytes],name,{type:"application/pdf"}),subject,text}}
+    catch(e){console.error(e);toast("Couldn't make the PDF: "+(e.message||e))}
+    CTY_BUSY=null;renderOffice()});
   el.querySelectorAll("[data-cup]").forEach(b=>b.onclick=async()=>{const id=b.dataset.cup,now=new Date().toISOString();
     const{error}=await sb.from("inspections").update({county_up_at:now}).eq("id",id);if(error)return toast("Couldn't mark it: "+error.message);
     const i=(RAW.insp||[]).find(x=>x.id===id);if(i)i.county_up_at=now;toast("Marked uploaded");renderOffice()});
