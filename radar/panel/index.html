@@ -14,20 +14,29 @@ html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden
 .hd:before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:8px;background:var(--maroon)}
 .hd small{font-size:16px;font-weight:700;color:#b2bcca;letter-spacing:.02em}
 iframe{position:absolute;border:0;background:transparent;overflow:hidden}
+.pip{display:none}
+body.pipmode .pip{display:flex}
+body.pipmode .bg.pip{display:block}
+body.pipmode .nopip,body.pipmode #press{display:none}
 #foot{position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--maroon)}
 </style>
 </head>
 <body>
 <!-- One widget for the whole right column: radar, pressure, tide. The GPS hole (x 204-452, y 504-800) stays clear for Moblin's map widget. -->
 <div id="st">
-  <div class="bg" style="left:0;top:0;width:462px;height:504px"></div>
-  <div class="bg" style="left:0;top:504px;width:204px;height:296px"></div>
-  <div class="bg" style="left:452px;top:504px;width:10px;height:296px"></div>
-  <div class="bg" style="left:0;top:800px;width:462px;height:72px"></div>
+  <div class="bg nopip" style="left:0;top:0;width:462px;height:504px"></div>
+  <div class="bg nopip" style="left:0;top:504px;width:204px;height:296px"></div>
+  <div class="bg nopip" style="left:452px;top:504px;width:10px;height:296px"></div>
+  <div class="bg nopip" style="left:0;top:800px;width:462px;height:72px"></div>
+  <div class="bg pip" style="left:0;top:0;width:462px;height:512px"></div>
+  <div class="bg pip" style="left:0;top:512px;width:12px;height:248px"></div>
+  <div class="bg pip" style="left:452px;top:512px;width:10px;height:248px"></div>
+  <div class="bg pip" style="left:0;top:760px;width:462px;height:112px"></div>
   <div class="hd" style="left:12px;top:6px;width:440px">LIVE RADAR <small>RAIN • SNOW • STORMS</small></div>
   <iframe id="radar" style="left:12px;top:50px;width:440px;height:400px" scrolling="no"></iframe>
+  <div class="hd pip" style="left:12px;top:462px;width:440px">LIVE CAB CAM</div>
   <iframe id="press" style="left:12px;top:460px;width:182px;height:340px" scrolling="no"></iframe>
-  <div class="hd" style="left:204px;top:460px;width:248px">LIVE GPS</div>
+  <div class="hd nopip" style="left:204px;top:460px;width:248px">LIVE GPS</div>
   <iframe id="tide" style="left:12px;top:810px;width:440px;height:54px" scrolling="no"></iframe>
   <div id="foot"></div>
 </div>
@@ -35,6 +44,8 @@ iframe{position:absolute;border:0;background:transparent;overflow:hidden}
 {
 // Params passed through to every part: lat, lon, rtirl/key, zoom (radar), unit (pressure), test, v
 const q = new URLSearchParams(location.search);
+// ?pip=1: radar + tide, with a 440 x 248 gap (x 12-452, y 512-760) for a camera widget instead of pressure + GPS
+if (q.get('pip')) document.body.classList.add('pipmode');
 const pass = new URLSearchParams();
 ['lat', 'lon', 'rtirl', 'key', 'debug', 'v'].forEach(k => q.has(k) && pass.set(k, q.get(k)));
 const qs = (extra) => { const p = new URLSearchParams(pass); Object.entries(extra).forEach(([k, v]) => v != null && p.set(k, v)); const s = p.toString(); return s ? '?' + s : ''; };
