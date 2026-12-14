@@ -13,7 +13,7 @@ const JUR_EMAIL_DEF={"City of Key West":"bldg@cityofkeywest-fl.gov"};
 function ctyJurEmail(jur){try{const o=JSON.parse(localStorage.getItem("ais-jur-email")||"{}");if(o[jur]!==undefined)return o[jur]}catch(e){}return JUR_EMAIL_DEF[jur]||""}
 function ctySetJurEmail(jur,v){let o={};try{o=JSON.parse(localStorage.getItem("ais-jur-email")||"{}")}catch(e){}o[jur]=v;try{localStorage.setItem("ais-jur-email",JSON.stringify(o))}catch(e){}}
 let CTY_MAIL=null;
-const JOB_CC_DEF=[[/^1325 duncan/i,"skyfly11@gmail.com"]];
+const JOB_CC_DEF=[[/^1325 duncan/i,"skyfly11@gmail.com, galvezplumbing1@gmail.com"]];
 function ctyJobCC(j){let o={};try{o=JSON.parse(localStorage.getItem("ais-job-cc")||"{}")}catch(e){}if(o[j.id]!==undefined)return o[j.id];const d=JOB_CC_DEF.find(([re])=>re.test(j.address||""));return d?d[1]:""}
 function ctySetJobCC(id,v){let o={};try{o=JSON.parse(localStorage.getItem("ais-job-cc")||"{}")}catch(e){}o[id]=v;try{localStorage.setItem("ais-job-cc",JSON.stringify(o))}catch(e){}}
 function ctySentLog(){try{return JSON.parse(localStorage.getItem("ais-sent-to")||"{}")}catch(e){return{}}}
