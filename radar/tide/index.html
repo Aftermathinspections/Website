@@ -19,12 +19,25 @@ html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden
 .v{font-size:27px;font-weight:900;font-variant-numeric:tabular-nums;text-shadow:0 0 4px #000}
 .s{font-size:13px;font-weight:700;text-shadow:0 0 3px #000}
 .ok{color:#62e08a}.watch{color:#ffd400}.high{color:#ff9a2e}.danger{color:#ff3b3b}.rise{color:#62d6ff}.fall{color:#ffb3b8}
+.slim #st{height:54px;flex-direction:row;align-items:stretch}
+.slim #hd{height:auto;font-size:17px;padding-right:4px}
+.slim #hd #stn{display:none}
+.slim #bd{flex:1}
+.slim #spark{display:none}
+.slim .c{flex-direction:row;gap:6px;align-items:baseline;justify-content:center;align-self:center}
+.slim .c+.c{border-left:0}
+.slim .k{font-size:11px}
+.slim .c{white-space:nowrap}
+.slim .c:first-child .k{display:none}
+.slim .v{font-size:21px}
+.slim .s{font-size:12px}
+.slim #sw,.slim #nv{display:none}
 #msg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:17px;font-weight:800;color:#c9cdd4;text-align:center;padding:0 10px}
 </style>
 </head>
 <body>
 <div id="st">
-  <div id="hd">TIDE &amp; SURGE <span id="stn"></span></div>
+  <div id="hd"><span id="ttl">TIDE &amp; SURGE</span> <span id="stn"></span></div>
   <div id="bd">
     <canvas id="spark" width="440" height="70"></canvas>
     <div class="c"><span class="k">WATER</span><span class="v" id="wl">--</span><span class="s" id="tr"></span></div>
@@ -36,12 +49,15 @@ html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden
 <script>
 {
 // NOAA CO-OPS water level for the tide gauge nearest your GPS. Surge = observed minus predicted tide.
-// Suggested Moblin browser widget size 440 x 104. Params: ?lat=..&lon=.. or ?rtirl=PULLKEY, ?station=8724580, ?test=1, ?debug=1
+// Suggested Moblin browser widget size 440 x 104 (or 440 x 54 with ?slim=1, one line). Params: ?lat=..&lon=.. or ?rtirl=PULLKEY, ?station=8724580, ?test=1, ?debug=1
 const q = new URLSearchParams(location.search);
 const st = document.getElementById('st');
+const slim = !!q.get('slim');
+if (slim) { document.documentElement.classList.add('slim'); document.getElementById('ttl').textContent = 'TIDE'; }
+const SH = slim ? 54 : 104;
 function fit() {
   const d = document.documentElement, w = d.clientWidth || innerWidth, h = d.clientHeight || innerHeight;
-  const k = Math.min(w / 440, h / 104);
+  const k = Math.min(w / 440, h / SH);
   st.style.transform = 'translate(' + ((w - 440 * k) / 2) + 'px,0) scale(' + k + ')';
 }
 fit(); addEventListener('resize', fit); setInterval(fit, 2000);
@@ -102,7 +118,7 @@ function show(name, obs, pred, hilo, now) {
   const ago = obs.filter(p => p.t <= last.t - 30 * 6e4).pop();
   if (ago) {
     const d = last.v - ago.v;
-    $('tr').textContent = Math.abs(d) < 0.03 ? 'STEADY' : d > 0 ? '▲ RISING' : '▼ FALLING';
+    $('tr').textContent = Math.abs(d) < 0.03 ? (slim ? '◆' : 'STEADY') : d > 0 ? (slim ? '▲' : '▲ RISING') : (slim ? '▼' : '▼ FALLING');
     $('tr').className = 's ' + (Math.abs(d) < 0.03 ? '' : d > 0 ? 'rise' : 'fall');
   }
   const p = pred.length ? interp(pred, last.t) : null;
@@ -113,7 +129,7 @@ function show(name, obs, pred, hilo, now) {
     $('sw').textContent = surgeWord(s); $('sw').className = 's ' + surgeClass(s);
   } else { $('sg').textContent = '--'; $('sw').textContent = 'no forecast'; }
   const nx = hilo.find(h => h.t > now);
-  if (nx) { $('nk').textContent = nx.type === 'H' ? 'NEXT HIGH' : 'NEXT LOW'; $('nt').textContent = fmtT(new Date(nx.t)); $('nv').textContent = nx.v.toFixed(1) + ' ft'; }
+  if (nx) { $('nk').textContent = slim ? (nx.type === 'H' ? 'HIGH' : 'LOW') : nx.type === 'H' ? 'NEXT HIGH' : 'NEXT LOW'; $('nt').textContent = fmtT(new Date(nx.t)); $('nv').textContent = nx.v.toFixed(1) + ' ft'; }
   else { $('nt').textContent = '--'; $('nv').textContent = ''; }
   sparkline(obs, pred, now);
 }

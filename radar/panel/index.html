@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=462, initial-scale=1, user-scalable=no">
+<title>AIS right panel</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--maroon:#8A2E35}
+html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;color:#fff}
+#st{position:absolute;left:0;top:0;width:462px;height:872px;transform-origin:0 0}
+.bg{position:absolute;background:#161616f0}
+.hd{position:absolute;height:44px;display:flex;align-items:center;gap:12px;font-weight:900;font-size:24px;padding-left:18px;box-sizing:border-box}
+.hd:before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:8px;background:var(--maroon)}
+.hd small{font-size:16px;font-weight:700;color:#b2bcca;letter-spacing:.02em}
+iframe{position:absolute;border:0;background:transparent;overflow:hidden}
+#foot{position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--maroon)}
+</style>
+</head>
+<body>
+<!-- One widget for the whole right column: radar, pressure, tide. The GPS hole (x 204-452, y 504-800) stays clear for Moblin's map widget. -->
+<div id="st">
+  <div class="bg" style="left:0;top:0;width:462px;height:504px"></div>
+  <div class="bg" style="left:0;top:504px;width:204px;height:296px"></div>
+  <div class="bg" style="left:452px;top:504px;width:10px;height:296px"></div>
+  <div class="bg" style="left:0;top:800px;width:462px;height:72px"></div>
+  <div class="hd" style="left:12px;top:6px;width:440px">LIVE RADAR <small>RAIN • SNOW • STORMS</small></div>
+  <iframe id="radar" style="left:12px;top:50px;width:440px;height:400px" scrolling="no"></iframe>
+  <iframe id="press" style="left:12px;top:460px;width:182px;height:340px" scrolling="no"></iframe>
+  <div class="hd" style="left:204px;top:460px;width:248px">LIVE GPS</div>
+  <iframe id="tide" style="left:12px;top:810px;width:440px;height:54px" scrolling="no"></iframe>
+  <div id="foot"></div>
+</div>
+<script>
+{
+// Params passed through to every part: lat, lon, rtirl/key, zoom (radar), unit (pressure), test, v
+const q = new URLSearchParams(location.search);
+const pass = new URLSearchParams();
+['lat', 'lon', 'rtirl', 'key', 'debug', 'v'].forEach(k => q.has(k) && pass.set(k, q.get(k)));
+const qs = (extra) => { const p = new URLSearchParams(pass); Object.entries(extra).forEach(([k, v]) => v != null && p.set(k, v)); const s = p.toString(); return s ? '?' + s : ''; };
+const base = location.pathname.replace(/panel\/?(index\.html)?$/, '');
+document.getElementById('radar').src = base + qs({ zoom: q.get('zoom') });
+document.getElementById('press').src = base + 'pressure/' + qs({ unit: q.get('unit'), test: q.get('test') === '1' ? 'fast' : null });
+document.getElementById('tide').src = base + 'tide/' + qs({ slim: 1, test: q.get('test') });
+const st = document.getElementById('st');
+function fit() {
+  const d = document.documentElement, w = d.clientWidth || innerWidth, h = d.clientHeight || innerHeight;
+  const k = Math.min(w / 462, h / 872);
+  st.style.transform = 'translate(' + ((w - 462 * k) / 2) + 'px,0) scale(' + k + ')';
+}
+fit(); addEventListener('resize', fit); setInterval(fit, 2000);
+}
+</script>
+</body>
+</html>
