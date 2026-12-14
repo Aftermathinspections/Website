@@ -23,7 +23,11 @@ html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden
 #arr{font-size:58px;line-height:1;margin-top:6px}
 #word{font-size:26px;line-height:1.1}
 #amt{font-size:19px;font-weight:700;opacity:.9}
-.fall{color:#ff6b6b}.fast{color:#ff2a2a}.rise{color:#62d6ff}.steady{color:#fff}
+.fall{color:#ff6b6b}
+#st.alert #hd{font-size:19px;animation:al 1s steps(2) infinite}
+#st.alert #bd{box-shadow:inset 0 0 0 4px #ff2a2a;animation:alb 1s steps(2) infinite}
+@keyframes al{0%{background:#c0141f}50%{background:#161616f0}}
+@keyframes alb{0%{box-shadow:inset 0 0 0 4px #ff2a2a}50%{box-shadow:inset 0 0 0 4px transparent}}.fast{color:#ff2a2a}.rise{color:#62d6ff}.steady{color:#fff}
 </style>
 </head>
 <body>
@@ -40,6 +44,11 @@ try { pos = JSON.parse(localStorage.getItem('ais-radar-pos')); } catch (e) {}
 if (fixed) pos = [parseFloat(q.get('lat')), parseFloat(q.get('lon'))];
 
 const $ = id => document.getElementById(id);
+// Pressure falling 3+ mb in 3 hr: header flashes red "⚠ FALLING FAST". ?test=fast shows it.
+function setAlert(on) {
+  $('st').classList.toggle('alert', on);
+  $('hd').textContent = on ? '⚠ FALLING FAST' : 'PRESSURE';
+}
 function render(now, change3h) {
   if (!isFinite(now)) return;
   $('val').textContent = unit === 'mb' ? (now / 100).toFixed(0) : (now / 3386.389).toFixed(2);
@@ -54,6 +63,7 @@ function render(now, change3h) {
   else if (mb >= 1) { cls = 'rise'; arrow = '▲'; word = 'Rising'; }
   else { cls = 'steady'; arrow = '◆'; word = 'Steady'; }
   a.className = w.className = cls;
+  setAlert(cls === 'fast');
   a.textContent = arrow; w.textContent = word;
   m.textContent = (cls === 'steady' ? '' : (mb < 0 ? '−' : '+') + amt + ' ') + 'in 3 hr';
 }
@@ -108,8 +118,8 @@ function setPos(lat, lon) {
   try { localStorage.setItem('ais-radar-pos', JSON.stringify(pos)); } catch (e) {}
   if (moved || Date.now() - last > 300000) { last = Date.now(); update(); }
 }
-update();
-setInterval(() => { last = Date.now(); update(); }, 300000);
+if (q.get('test') === 'fast') { render(99450, -420); } else update();
+setInterval(() => { if (q.get('test')) return; last = Date.now(); update(); }, 300000);
 
 if (!fixed && pullKey) {
   const s = document.createElement('script');

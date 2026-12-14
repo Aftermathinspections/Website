@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=440, initial-scale=1, user-scalable=no">
+<title>AIS tide and storm surge</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--maroon:#8A2E35}
+html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;color:#fff}
+#st{position:absolute;left:0;top:0;width:440px;height:104px;display:flex;flex-direction:column;transform-origin:0 0;background:#161616e6;border-bottom:4px solid var(--maroon);box-sizing:border-box}
+#hd{flex:none;height:30px;display:flex;align-items:center;gap:8px;border-left:10px solid var(--maroon);padding-left:8px;font-weight:900;font-size:19px;white-space:nowrap;overflow:hidden}
+#stn{font-size:13px;font-weight:700;color:#b2bcca;overflow:hidden;text-overflow:ellipsis}
+#bd{flex:1;display:flex;align-items:stretch;position:relative}
+#spark{position:absolute;left:0;top:0;width:100%;height:100%;opacity:.55}
+.c{position:relative;flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;line-height:1.05;text-align:center}
+.c+.c{border-left:1px solid #ffffff22}
+.k{font-size:12px;font-weight:800;color:#b2bcca;letter-spacing:.05em}
+.v{font-size:27px;font-weight:900;font-variant-numeric:tabular-nums;text-shadow:0 0 4px #000}
+.s{font-size:13px;font-weight:700;text-shadow:0 0 3px #000}
+.ok{color:#62e08a}.watch{color:#ffd400}.high{color:#ff9a2e}.danger{color:#ff3b3b}.rise{color:#62d6ff}.fall{color:#ffb3b8}
+#msg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:17px;font-weight:800;color:#c9cdd4;text-align:center;padding:0 10px}
+</style>
+</head>
+<body>
+<div id="st">
+  <div id="hd">TIDE &amp; SURGE <span id="stn"></span></div>
+  <div id="bd">
+    <canvas id="spark" width="440" height="70"></canvas>
+    <div class="c"><span class="k">WATER</span><span class="v" id="wl">--</span><span class="s" id="tr"></span></div>
+    <div class="c"><span class="k">SURGE</span><span class="v" id="sg">--</span><span class="s" id="sw"></span></div>
+    <div class="c"><span class="k" id="nk">NEXT TIDE</span><span class="v" id="nt">--</span><span class="s" id="nv"></span></div>
+    <div id="msg"></div>
+  </div>
+</div>
+<script>
+{
+// NOAA CO-OPS water level for the tide gauge nearest your GPS. Surge = observed minus predicted tide.
+// Suggested Moblin browser widget size 440 x 104. Params: ?lat=..&lon=.. or ?rtirl=PULLKEY, ?station=8724580, ?test=1, ?debug=1
+const q = new URLSearchParams(location.search);
+const st = document.getElementById('st');
+function fit() {
+  const d = document.documentElement, w = d.clientWidth || innerWidth, h = d.clientHeight || innerHeight;
+  const k = Math.min(w / 440, h / 104);
+  st.style.transform = 'translate(' + ((w - 440 * k) / 2) + 'px,0) scale(' + k + ')';
+}
+fit(); addEventListener('resize', fit); setInterval(fit, 2000);
+
+const $ = id => document.getElementById(id);
+const fixed = q.has('lat') && q.has('lon');
+const pullKey = q.get('rtirl') || q.get('key');
+const test = !!q.get('test');
+let pos = null;
+try { pos = JSON.parse(localStorage.getItem('ais-radar-pos')); } catch (e) {}
+if (fixed) pos = [parseFloat(q.get('lat')), parseFloat(q.get('lon'))];
+if (!pos) pos = [24.65, -81.45];
+
+function msg(t) { const m = $('msg'); m.textContent = t || ''; m.style.display = t ? 'flex' : 'none'; document.querySelectorAll('.c').forEach(c => c.style.visibility = t ? 'hidden' : ''); }
+function dbg(t) { if (q.get('debug')) $('stn').textContent = t; }
+const mi = (a, b) => { const r = Math.PI / 180, x = (b[1] - a[1]) * r * Math.cos((a[0] + b[0]) / 2 * r), y = (b[0] - a[0]) * r; return Math.sqrt(x * x + y * y) * 3959; };
+const fmtT = d => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const pad = n => String(n).padStart(2, '0');
+const gmt = d => d.getUTCFullYear() + pad(d.getUTCMonth() + 1) + pad(d.getUTCDate()) + ' ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes());
+const parse = t => new Date(t.replace(' ', 'T') + ':00Z');
+const API = 'https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?application=aftermathinspections&units=english&time_zone=gmt&format=json';
+async function getJSON(u) { const r = await fetch(u); if (!r.ok) throw r.status; const j = await r.json(); if (j.error) throw j.error.message; return j; }
+
+let stations = null;
+async function loadStations() {
+  try { const c = JSON.parse(localStorage.getItem('ais-tide-stations')); if (c && Date.now() - c.at < 7 * 864e5) return c.list; } catch (e) {}
+  const j = await getJSON('https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json?type=waterlevels');
+  const list = (j.stations || []).filter(s => s.tidal !== false && !s.greatlakes).map(s => ({ id: s.id, name: s.name, st: s.state, la: +s.lat, lo: +s.lng }));
+  try { localStorage.setItem('ais-tide-stations', JSON.stringify({ at: Date.now(), list })); } catch (e) {}
+  return list;
+}
+
+function surgeClass(s) { return s >= 3 ? 'danger' : s >= 1.5 ? 'high' : s >= 0.5 ? 'watch' : 'ok'; }
+function surgeWord(s) { return s >= 3 ? 'DANGEROUS' : s >= 1.5 ? 'HIGH' : s >= 0.5 ? 'ELEVATED' : s <= -0.5 ? 'BELOW NORMAL' : 'NORMAL'; }
+function interp(pred, t) {
+  for (let i = 1; i < pred.length; i++) if (pred[i].t >= t) {
+    const a = pred[i - 1], b = pred[i]; return a.v + (b.v - a.v) * (t - a.t) / ((b.t - a.t) || 1);
+  }
+  return null;
+}
+function sparkline(obs, pred, now) {
+  const cv = $('spark'), g = cv.getContext('2d'); g.clearRect(0, 0, 440, 70);
+  const t0 = now - 12 * 36e5, t1 = now + 12 * 36e5;
+  const all = pred.concat(obs).filter(p => p.t >= t0 && p.t <= t1); if (all.length < 2) return;
+  let lo = Math.min(...all.map(p => p.v)), hi = Math.max(...all.map(p => p.v)); if (hi - lo < 1) { const m = (hi + lo) / 2; lo = m - .5; hi = m + .5; }
+  const X = t => (t - t0) / (t1 - t0) * 440, Y = v => 64 - (v - lo) / (hi - lo) * 58;
+  const line = (pts, col, w, dash) => { g.beginPath(); g.setLineDash(dash || []); pts.filter(p => p.t >= t0 && p.t <= t1).forEach((p, i) => i ? g.lineTo(X(p.t), Y(p.v)) : g.moveTo(X(p.t), Y(p.v))); g.strokeStyle = col; g.lineWidth = w; g.stroke(); };
+  line(pred, '#8fa3bf', 2, [5, 4]);
+  line(obs, '#62d6ff', 3);
+  g.setLineDash([]); g.fillStyle = '#ffffff55'; g.fillRect(X(now) - 1, 0, 2, 70);
+}
+
+function show(name, obs, pred, hilo, now) {
+  msg('');
+  $('stn').textContent = name;
+  const last = obs[obs.length - 1];
+  $('wl').textContent = last.v.toFixed(1) + ' ft';
+  const ago = obs.filter(p => p.t <= last.t - 30 * 6e4).pop();
+  if (ago) {
+    const d = last.v - ago.v;
+    $('tr').textContent = Math.abs(d) < 0.03 ? 'STEADY' : d > 0 ? '▲ RISING' : '▼ FALLING';
+    $('tr').className = 's ' + (Math.abs(d) < 0.03 ? '' : d > 0 ? 'rise' : 'fall');
+  }
+  const p = pred.length ? interp(pred, last.t) : null;
+  if (p != null) {
+    const s = last.v - p;
+    $('sg').textContent = (s >= 0 ? '+' : '') + s.toFixed(1) + ' ft';
+    $('sg').className = 'v ' + surgeClass(s);
+    $('sw').textContent = surgeWord(s); $('sw').className = 's ' + surgeClass(s);
+  } else { $('sg').textContent = '--'; $('sw').textContent = 'no forecast'; }
+  const nx = hilo.find(h => h.t > now);
+  if (nx) { $('nk').textContent = nx.type === 'H' ? 'NEXT HIGH' : 'NEXT LOW'; $('nt').textContent = fmtT(new Date(nx.t)); $('nv').textContent = nx.v.toFixed(1) + ' ft'; }
+  else { $('nt').textContent = '--'; $('nv').textContent = ''; }
+  sparkline(obs, pred, now);
+}
+
+let busy = false, lastAt = null, lastLoad = 0;
+async function load() {
+  if (busy || test) return; busy = true;
+  try {
+    let s;
+    if (q.get('station')) s = { id: q.get('station'), name: q.get('name') || 'Station ' + q.get('station') };
+    else {
+      if (!stations) stations = await loadStations();
+      let best = null, bd = 1e9; stations.forEach(x => { const d = mi(pos, [x.la, x.lo]); if (d < bd) { bd = d; best = x; } });
+      if (!best || bd > num('max', 60)) { msg(best ? 'No tide gauge within ' + num('max', 60) + ' mi (nearest ' + Math.round(bd) + ' mi)' : 'Tide data unavailable'); busy = false; return; }
+      s = { id: best.id, name: best.name + (best.st ? ', ' + best.st : '') + ' · ' + Math.round(bd) + ' mi' };
+    }
+    const now = Date.now(), b = gmt(new Date(now - 13 * 36e5));
+    const datum = '&datum=MLLW&station=' + s.id;
+    const [o, pr, hl] = await Promise.all([
+      getJSON(API + '&product=water_level' + datum + '&begin_date=' + encodeURIComponent(b) + '&range=14'),
+      getJSON(API + '&product=predictions&interval=6' + datum + '&begin_date=' + encodeURIComponent(b) + '&range=26').catch(() => ({ predictions: [] })),
+      getJSON(API + '&product=predictions&interval=hilo' + datum + '&begin_date=' + encodeURIComponent(gmt(new Date(now))) + '&range=30').catch(() => ({ predictions: [] }))
+    ]);
+    const obs = (o.data || []).filter(p => p.v !== '' && p.v != null).map(p => ({ t: +parse(p.t), v: +p.v }));
+    const pred = (pr.predictions || []).map(p => ({ t: +parse(p.t), v: +p.v }));
+    const hilo = (hl.predictions || []).map(p => ({ t: +parse(p.t), v: +p.v, type: p.type }));
+    if (!obs.length) { msg('No recent reading at ' + s.name.split(' · ')[0]); busy = false; return; }
+    show(s.name, obs, pred, hilo, now);
+    lastAt = pos.slice();
+  } catch (e) { dbg('err ' + e); if (!lastAt) msg('Tide data unavailable'); }
+  busy = false;
+}
+function num(k, d) { const v = parseFloat(q.get(k)); return isFinite(v) ? v : d; }
+
+function setPos(lat, lon) {
+  if (!isFinite(lat) || !isFinite(lon)) return;
+  pos = [lat, lon];
+  try { localStorage.setItem('ais-radar-pos', JSON.stringify(pos)); } catch (e) {}
+  if (!lastAt || mi(lastAt, pos) > 5 || Date.now() - lastLoad > 6 * 6e4) { lastLoad = Date.now(); load(); }
+}
+
+if (test) {
+  const now = Date.now(), pred = [], obs = [], hilo = [];
+  for (let t = now - 13 * 36e5; t <= now + 13 * 36e5; t += 6 * 6e4) {
+    const v = 1.1 + 1.0 * Math.sin((t - now) / 36e5 / 12.42 * 2 * Math.PI + 0.6);
+    pred.push({ t, v }); if (t <= now) obs.push({ t, v: v + 1.6 * Math.min(1, (t - now + 13 * 36e5) / (13 * 36e5)) });
+  }
+  hilo.push({ t: now + 2.3 * 36e5, v: 2.1, type: 'H' });
+  show('Key West, FL · 4 mi', obs, pred, hilo, now);
+} else {
+  load(); setInterval(() => { lastLoad = Date.now(); load(); }, 6 * 6e4);
+  if (fixed) {
+    // fixed spot
+  } else if (pullKey) {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/@rtirl/api@1.2.5/lib/index.min.js';
+    s.onload = () => { try { RealtimeIRL.forPullKey(pullKey).addLocationListener(p => p && setPos(p.latitude, p.longitude)); } catch (e) {} };
+    document.head.appendChild(s);
+  } else if (navigator.geolocation) {
+    navigator.geolocation.watchPosition(p => setPos(p.coords.latitude, p.coords.longitude), () => {},
+      { enableHighAccuracy: true, maximumAge: 15000, timeout: 30000 });
+  }
+}
+}
+</script>
+</body>
+</html>
