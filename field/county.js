@@ -133,7 +133,7 @@ function ctyBind(el){ctyCheckSig();
     if(CTY_BUSY)return;CTY_BUSY="m"+id;renderOffice();
     try{const bytes=await ctyReportPdf(i);const name=`${ctyFile(jur)}-PP-Report_${ctyFile(j.permit)}_${ctyFile(i.name||i.code||"insp")}_${ctyD(i.done_at).replace(/\//g,"-")}.pdf`;
       const subject=`Private Provider Inspection Report - ${j.permit||""} - ${j.address||""} - ${i.name||""} - ${ctyD(i.done_at)}`;
-      const text=`Good day,\n\nAttached is the private provider inspection report for:\nPermit: ${j.permit||""}\nAddress: ${[j.address,j.area].filter(Boolean).join(", ")}\nInspection: ${i.name||""}\nDate: ${ctyD(i.done_at)}\nResult: ${({pass:"Passed",fail:"Failed",partial:"Incomplete",cancelled:"Cancelled",corr:"Corrections"})[i.result]||i.result||""}\n\nThank you,\nLuigi Vaccaro, BU2239\nAftermath Inspection Services LLC\n305-900-7529\nLuigi@aftermathinspections.com`;
+      const text=`${subject}\n\nGood day,\n\nAttached is the private provider inspection report for:\nPermit: ${j.permit||""}\nAddress: ${[j.address,j.area].filter(Boolean).join(", ")}\nInspection: ${i.name||""}\nDate: ${ctyD(i.done_at)}\nResult: ${({pass:"Passed",fail:"Failed",partial:"Incomplete",cancelled:"Cancelled",corr:"Corrections"})[i.result]||i.result||""}\n\nThank you,\nLuigi Vaccaro, BU2239\nAftermath Inspection Services LLC\n305-900-7529\nLuigi@aftermathinspections.com`;
       CTY_MAIL={id,bytes,file:new File([bytes],name,{type:"application/pdf"}),subject,text}}
     catch(e){console.error(e);toast("Couldn't make the PDF: "+(e.message||e))}
     CTY_BUSY=null;renderOffice()});
