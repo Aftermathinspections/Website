@@ -16,12 +16,16 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:transparent;overf
 #tag.hot{animation:hot 1.2s steps(2) infinite}
 @keyframes hot{50%{background:#c0141f}}
 #run{flex:1;position:relative;overflow:hidden;padding-left:calc(var(--h)*.4)}
-#line{position:absolute;top:0;left:0;height:100%;display:flex;align-items:center;white-space:nowrap;will-change:transform;font-size:calc(var(--h)*.48);font-weight:700}
+#line{position:absolute;top:0;left:calc(var(--h)*.45);height:100%;display:flex;align-items:center;white-space:nowrap;will-change:transform;font-size:calc(var(--h)*.48);font-weight:700}
 .it{display:inline-flex;align-items:center;gap:calc(var(--h)*.2);margin-right:calc(var(--h)*1.6)}
 .ev{padding:calc(var(--h)*.04) calc(var(--h)*.18);border-radius:calc(var(--h)*.08);font-weight:900;color:#111;font-size:calc(var(--h)*.42)}
 .here{color:#ffd400;font-weight:900}
 .dim{color:#c9cdd4;font-weight:600}
 .sep{color:var(--maroon);font-weight:900}
+body.flip #line{transition:opacity .35s;max-width:calc(100% - var(--h)*.6)}
+body.flip #line.out{opacity:0}
+body.flip .it{margin-right:0;max-width:100%;overflow:hidden}
+body.flip .it>span:not(.ev){overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -33,10 +37,12 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:transparent;overf
 {
 // Scrolling NWS warnings ticker for Moblin browser widgets (suggested widget size 960 x 40).
 // Location: phone GPS (navigator.geolocation), or ?rtirl=PULLKEY, or ?lat=..&lon=..
-// ?speed=90 (pixels per second at 40 px tall)  ?test=1 (sample alerts)  ?state=FL (force a state)
+// ?flip=1 (show one alert at a time, every ?secs=6; best in Moblin)  ?speed=90 (pixels per second at 40 px tall)  ?test=1 (sample alerts)  ?state=FL (force a state)
 const q = new URLSearchParams(location.search);
 const num = (k, d) => { const v = parseFloat(q.get(k)); return isFinite(v) ? v : d; };
 const test = !!q.get('test');
+const flip = !!q.get('flip');
+if (flip) document.body.classList.add('flip');
 const fixed = q.has('lat') && q.has('lon');
 const pullKey = q.get('rtirl') || q.get('key');
 const line = document.getElementById('line'), tag = document.getElementById('tag');
@@ -82,12 +88,16 @@ function build(list, hereIds) {
       (until ? '<span class="dim">until ' + until + '</span>' : '') + '</span>';
   });
   const where = place.city ? place.city + ', ' + place.state : place.state;
-  if (!out.length) out.push('<span class="it"><span>No active warnings' + (where ? ' near ' + esc(where) : '') + '</span>' +
+  if (!out.length && flip) out.push('<span class="it"><span>No active warnings' + (where ? ' near ' + esc(where) : '') + '</span></span>',
+    '<span class="it"><span class="dim">Aftermath Inspection Services · aftermathinspections.com</span></span>');
+  else if (!out.length) out.push('<span class="it"><span>No active warnings' + (where ? ' near ' + esc(where) : '') + '</span>' +
     '<span class="sep">|</span><span class="dim">Aftermath Inspection Services · CAT Response · aftermathinspections.com</span></span>');
-  else out.push('<span class="it"><span class="dim">Alerts from the National Weather Service · Aftermath Inspection Services · aftermathinspections.com</span></span>');
+  else if (flip) out.push('<span class="it"><span class="dim">Aftermath Inspection Services · aftermathinspections.com</span></span>');
+  else if (!flip) out.push('<span class="it"><span class="dim">Alerts from the National Weather Service · Aftermath Inspection Services · aftermathinspections.com</span></span>');
   items = out;
   tag.classList.toggle('hot', list.some(f => hereIds.has(f.properties.id) && rank(f.properties.event) <= 2));
-  document.getElementById('tagtxt').textContent = list.length ? 'WEATHER ALERTS (' + list.length + ')' : 'WEATHER ALERTS';
+  const nm = innerWidth < 800 ? 'ALERTS' : 'WEATHER ALERTS';
+  document.getElementById('tagtxt').textContent = list.length ? nm + ' (' + list.length + ')' : nm;
 }
 
 // Scrolling: the new list is swapped in only when the old one has fully passed, so it never jumps.
@@ -136,7 +146,20 @@ if (test) {
   build([F('a', 'Tornado Warning', 'Miami-Dade, FL', 35), F('b', 'Severe Thunderstorm Warning', 'Broward, FL; Palm Beach, FL', 50),
     F('c', 'Flash Flood Warning', 'Monroe, FL', 120), F('d', 'Tornado Watch', 'Collier; Hendry; Glades; Lee; Charlotte; Sarasota', 300)], new Set(['c']));
 } else build([], new Set());
-requestAnimationFrame(frame);
+if (flip) {
+  let k = 0;
+  const fit = () => {
+    let f = 0.48; line.style.fontSize = '';
+    while (line.scrollWidth > line.parentNode.clientWidth - H * .3 && f > 0.3) { f -= 0.02; line.style.fontSize = 'calc(var(--h)*' + f.toFixed(2) + ')'; }
+  };
+  const next = () => {
+    line.classList.add('out');
+    setTimeout(() => { k = k % items.length; line.innerHTML = items[k++]; fit(); line.classList.remove('out'); }, 380);
+  };
+  line.innerHTML = items[0]; k = 1; fit();
+  setInterval(next, Math.max(2, num('secs', 6)) * 1000);
+  addEventListener('resize', fit);
+} else requestAnimationFrame(frame);
 
 let lastLoad = 0;
 function setPos(lat, lon) {
