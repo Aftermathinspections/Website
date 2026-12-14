@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>AIS weather alerts ticker</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--maroon:#8A2E35;--h:40px}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;width:100%;height:100%;background:transparent;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
+#bar{position:absolute;left:0;top:0;width:100%;height:var(--h);display:flex;background:#161616;color:#fff;border-bottom:calc(var(--h)*.06) solid var(--maroon)}
+#tag{flex:none;display:flex;align-items:center;gap:calc(var(--h)*.22);padding:0 calc(var(--h)*.35);background:var(--maroon);font-weight:900;font-size:calc(var(--h)*.44);letter-spacing:.04em;white-space:nowrap;position:relative;z-index:2}
+#tag b{display:inline-block;padding:calc(var(--h)*.03) calc(var(--h)*.14);background:#fff;color:var(--maroon);border-radius:calc(var(--h)*.08);font-size:calc(var(--h)*.36)}
+#tag:after{content:"";position:absolute;right:calc(var(--h)*-.3);top:0;border-left:calc(var(--h)*.3) solid var(--maroon);border-top:calc(var(--h)*.5) solid transparent;border-bottom:calc(var(--h)*.5) solid transparent}
+#tag.hot{animation:hot 1.2s steps(2) infinite}
+@keyframes hot{50%{background:#c0141f}}
+#run{flex:1;position:relative;overflow:hidden;padding-left:calc(var(--h)*.4)}
+#line{position:absolute;top:0;left:0;height:100%;display:flex;align-items:center;white-space:nowrap;will-change:transform;font-size:calc(var(--h)*.48);font-weight:700}
+.it{display:inline-flex;align-items:center;gap:calc(var(--h)*.2);margin-right:calc(var(--h)*1.6)}
+.ev{padding:calc(var(--h)*.04) calc(var(--h)*.18);border-radius:calc(var(--h)*.08);font-weight:900;color:#111;font-size:calc(var(--h)*.42)}
+.here{color:#ffd400;font-weight:900}
+.dim{color:#c9cdd4;font-weight:600}
+.sep{color:var(--maroon);font-weight:900}
+</style>
+</head>
+<body>
+<div id="bar">
+  <div id="tag"><b>NWS</b><span id="tagtxt">WEATHER ALERTS</span></div>
+  <div id="run"><div id="line"></div></div>
+</div>
+<script>
+{
+// Scrolling NWS warnings ticker for Moblin browser widgets (suggested widget size 960 x 40).
+// Location: phone GPS (navigator.geolocation), or ?rtirl=PULLKEY, or ?lat=..&lon=..
+// ?speed=90 (pixels per second at 40 px tall)  ?test=1 (sample alerts)  ?state=FL (force a state)
+const q = new URLSearchParams(location.search);
+const num = (k, d) => { const v = parseFloat(q.get(k)); return isFinite(v) ? v : d; };
+const test = !!q.get('test');
+const fixed = q.has('lat') && q.has('lon');
+const pullKey = q.get('rtirl') || q.get('key');
+const line = document.getElementById('line'), tag = document.getElementById('tag');
+let H = 40;
+function size() {
+  H = num('h', 0) || document.documentElement.clientHeight || innerHeight || 40;
+  document.documentElement.style.setProperty('--h', H + 'px');
+}
+size(); addEventListener('resize', size); setTimeout(size, 1500);
+
+let pos = null;
+try { pos = JSON.parse(localStorage.getItem('ais-radar-pos')); } catch (e) {}
+if (fixed) pos = [num('lat', 0), num('lon', 0)];
+if (!pos) pos = [24.65, -81.45];
+let place = { city: '', state: q.get('state') || '' };
+
+const BIG = /Tornado|Hurricane|Tropical Storm|Severe Thunderstorm|Flash Flood|Extreme Wind|Storm Surge|Special Marine/;
+const colorFor = e => /Tornado/.test(e) ? '#ff3b3b' : /Hurricane|Typhoon/.test(e) ? '#ff5ad2' :
+  /Tropical|Storm Surge/.test(e) ? '#ff9be6' : /Severe Thunderstorm/.test(e) ? '#ffd400' :
+  /Flash Flood|Flood/.test(e) ? '#2ee86f' : /Wind|Gale/.test(e) ? '#d9b38c' :
+  /Marine|Rip|Surf|Coastal/.test(e) ? '#5ec8ff' : /Heat/.test(e) ? '#ff8a3d' :
+  /Freeze|Frost|Winter|Snow|Ice|Cold|Blizzard/.test(e) ? '#9fd8ff' : '#e6e6e6';
+const rank = e => /Tornado Warning/.test(e) ? 0 : /Hurricane Warning|Extreme Wind|Storm Surge Warning/.test(e) ? 1 :
+  /Severe Thunderstorm Warning|Flash Flood Warning|Tropical Storm Warning/.test(e) ? 2 :
+  /Warning/.test(e) ? 3 : /Watch/.test(e) ? 4 : 5;
+const esc = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const tm = s => { if (!s) return ''; const d = new Date(s); return isNaN(d) ? '' : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
+function areas(a) {
+  const p = String(a || '').split(/;\s*/).filter(Boolean);
+  return p.length > 4 ? p.slice(0, 4).join(', ') + ' +' + (p.length - 4) + ' more' : p.join(', ');
+}
+
+let items = [];   // html strings
+function build(list, hereIds) {
+  const seen = new Set();
+  list = list.filter(f => { const p = f.properties || {}; const k = p.event + '|' + p.areaDesc; if (seen.has(k)) return false; seen.add(k); return true; });
+  list.sort((a, b) => (hereIds.has(b.properties.id) - hereIds.has(a.properties.id)) || rank(a.properties.event) - rank(b.properties.event));
+  const out = list.map(f => {
+    const p = f.properties, here = hereIds.has(p.id), until = tm(p.ends || p.expires);
+    return '<span class="it"><span class="ev" style="background:' + colorFor(p.event) + '">' + esc(p.event).toUpperCase() + '</span>' +
+      (here ? '<span class="here">YOUR AREA</span><span class="sep">|</span>' : '') +
+      '<span>' + esc(areas(p.areaDesc)) + '</span>' +
+      (until ? '<span class="dim">until ' + until + '</span>' : '') + '</span>';
+  });
+  const where = place.city ? place.city + ', ' + place.state : place.state;
+  if (!out.length) out.push('<span class="it"><span>No active warnings' + (where ? ' near ' + esc(where) : '') + '</span>' +
+    '<span class="sep">|</span><span class="dim">Aftermath Inspection Services · CAT Response · aftermathinspections.com</span></span>');
+  else out.push('<span class="it"><span class="dim">Alerts from the National Weather Service · Aftermath Inspection Services · aftermathinspections.com</span></span>');
+  items = out;
+  tag.classList.toggle('hot', list.some(f => hereIds.has(f.properties.id) && rank(f.properties.event) <= 2));
+  document.getElementById('tagtxt').textContent = list.length ? 'WEATHER ALERTS (' + list.length + ')' : 'WEATHER ALERTS';
+}
+
+// Scrolling: the new list is swapped in only when the old one has fully passed, so it never jumps.
+let x = 0, last = 0, shown = '';
+function frame(t) {
+  const dt = last ? Math.min(0.1, (t - last) / 1000) : 0; last = t;
+  const w = line.scrollWidth, box = line.parentNode.clientWidth;
+  if (!shown || x < -w) {
+    const first = !shown;
+    const html = items.join('');
+    if (html !== shown || !line.innerHTML) { shown = html; line.innerHTML = html; }
+    x = first ? 0 : box;
+  }
+  x -= num('speed', 90) * (H / 40) * dt;
+  line.style.transform = 'translateX(' + x.toFixed(1) + 'px)';
+  requestAnimationFrame(frame);
+}
+
+const API = 'https://api.weather.gov/';
+async function getJSON(u) { const r = await fetch(u, { headers: { Accept: 'application/geo+json' } }); if (!r.ok) throw r.status; return r.json(); }
+let placeAt = null;
+async function load() {
+  if (test) return;
+  try {
+    const pt = pos[0].toFixed(3) + ',' + pos[1].toFixed(3);
+    if (!placeAt || Math.hypot(placeAt[0] - pos[0], placeAt[1] - pos[1]) > 0.1) {
+      try {
+        const r = (await getJSON(API + 'points/' + pt)).properties.relativeLocation.properties;
+        place = { city: r.city, state: q.get('state') || r.state }; placeAt = pos.slice();
+      } catch (e) {}
+    }
+    const [here, state] = await Promise.all([
+      getJSON(API + 'alerts/active?status=actual&point=' + pt).catch(() => ({ features: [] })),
+      place.state ? getJSON(API + 'alerts/active?status=actual&area=' + place.state).catch(() => ({ features: [] })) : { features: [] }
+    ]);
+    const hereIds = new Set((here.features || []).map(f => f.properties.id));
+    const list = (here.features || []).concat((state.features || []).filter(f => !hereIds.has(f.properties.id) &&
+      BIG.test(f.properties.event) && /Warning|Watch/.test(f.properties.event)));
+    build(list, hereIds);
+  } catch (e) {}
+}
+
+if (test) {
+  place = { city: 'Key West', state: 'FL' };
+  const F = (id, event, areaDesc, mins) => ({ properties: { id, event, areaDesc, ends: new Date(Date.now() + mins * 60000).toISOString() } });
+  build([F('a', 'Tornado Warning', 'Miami-Dade, FL', 35), F('b', 'Severe Thunderstorm Warning', 'Broward, FL; Palm Beach, FL', 50),
+    F('c', 'Flash Flood Warning', 'Monroe, FL', 120), F('d', 'Tornado Watch', 'Collier; Hendry; Glades; Lee; Charlotte; Sarasota', 300)], new Set(['c']));
+} else build([], new Set());
+requestAnimationFrame(frame);
+
+let lastLoad = 0;
+function setPos(lat, lon) {
+  if (!isFinite(lat) || !isFinite(lon)) return;
+  pos = [lat, lon];
+  try { localStorage.setItem('ais-radar-pos', JSON.stringify(pos)); } catch (e) {}
+  if (Date.now() - lastLoad > 120000) { lastLoad = Date.now(); load(); }
+}
+load(); setInterval(() => { lastLoad = Date.now(); load(); }, 120000);
+
+if (fixed || test) {
+  // fixed spot
+} else if (pullKey) {
+  const s = document.createElement('script');
+  s.src = 'https://cdn.jsdelivr.net/npm/@rtirl/api@1.2.5/lib/index.min.js';
+  s.onload = () => { try { RealtimeIRL.forPullKey(pullKey).addLocationListener(p => p && setPos(p.latitude, p.longitude)); } catch (e) {} };
+  document.head.appendChild(s);
+} else if (navigator.geolocation) {
+  navigator.geolocation.watchPosition(p => setPos(p.coords.latitude, p.coords.longitude), () => {},
+    { enableHighAccuracy: true, maximumAge: 15000, timeout: 30000 });
+}
+}
+</script>
+</body>
+</html>
