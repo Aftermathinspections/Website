@@ -9,7 +9,7 @@ const FINAL_CODES=/^(199|291|292|293|294|295|296|297|399|499|599|699|798|799|891
 let SIG_STATE=null, SIG_BYTES=null, CTY_BUSY=null;
 
 const JURS=["Monroe County","City of Key West","City of Marathon","Islamorada","City of Key Colony Beach","City of Layton","Collier County","Lee County"];
-const JUR_EMAIL_DEF={"City of Key West":"permittech@cityofkeywest-fl.gov"};
+const JUR_EMAIL_DEF={"City of Key West":"bldg@cityofkeywest-fl.gov"};
 function ctyJurEmail(jur){try{const o=JSON.parse(localStorage.getItem("ais-jur-email")||"{}");if(o[jur]!==undefined)return o[jur]}catch(e){}return JUR_EMAIL_DEF[jur]||""}
 function ctySetJurEmail(jur,v){let o={};try{o=JSON.parse(localStorage.getItem("ais-jur-email")||"{}")}catch(e){}o[jur]=v;try{localStorage.setItem("ais-jur-email",JSON.stringify(o))}catch(e){}}
 let CTY_MAIL=null;
