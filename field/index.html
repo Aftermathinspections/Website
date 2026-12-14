@@ -626,7 +626,7 @@ async function acceptReq(id,btn){const r=RAW.reqs.find(x=>x.id===id);if(!r)retur
     const norm=x=>String(x||"").replace(/\s+/g,"").toUpperCase();
     let job=(RAW.jobs||[]).find(j=>r.permit&&norm(j.permit)===norm(r.permit));
     if(!job){const ins=await sb.from("jobs").insert({client_id:r.client_id||null,address:r.address,area:r.area,county:r.county||"Monroe",permit:r.permit,contractor:r.company,contractor_phone:r.phone,gate_code:r.gate_code,notes:r.notes,
-        side:(r.county&&r.county!=="Monroe")?"mainland":null,jurisdiction:r.county==="Collier"?"Collier County GMCD":r.county==="Lee"?"Lee County":"Monroe County"}).select().single();
+        side:(r.county&&r.county!=="Monroe")?"mainland":null,jurisdiction:r.county==="Collier"?"Collier County GMCD":r.county==="Lee"?"Lee County":(/key\s*west/i.test((r.area||"")+" "+(r.address||""))&&!/stock\s*island/i.test((r.area||"")+" "+(r.address||"")))?"City of Key West":"Monroe County"}).select().single();
       if(ins.error)throw ins.error;job=ins.data}
     const win=(r.requested_date?new Date(r.requested_date+"T12:00").toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})+" · ":"")+(r.time_window||"Anytime");
     const fields={result_email:r.result_email||null,result_phone:r.result_phone||null,code,name,scheduled_date:r.requested_date,time_window:win,urgent:!!r.urgent,notes:[r.name&&("Requested by "+r.name+", "+r.phone),r.notes].filter(Boolean).join(". ")||null};
@@ -867,10 +867,10 @@ function bootFail(){setSync("off","No connection. Open the app again once you ha
 render();
 
 </script>
-<script src="county.js?v=2026-12-11b"></script>
+<script src="county.js?v=2026-12-14a"></script>
 <script>
 /* Update check: version.txt holds the newest build; if it differs from APPV, show the update bar. */
-const APPV="2026-12-11b";
+const APPV="2026-12-14a";
 async function checkUpdate(){try{const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(v&&v!==APPV)document.getElementById("updbar").hidden=false}catch(e){}}
 document.getElementById("updbar").onclick=async()=>{try{if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs)await r.update()}const ks=await caches.keys();for(const k of ks)if(k.startsWith("ais-field-shell"))await caches.delete(k)}catch(e){}location.replace(location.pathname+"?v="+Date.now())};
 checkUpdate();setInterval(checkUpdate,10*60*1000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkUpdate()});

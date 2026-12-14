@@ -10,7 +10,8 @@ let SIG_STATE=null, SIG_BYTES=null, CTY_BUSY=null;
 
 const JURS=["Monroe County","City of Key West","City of Marathon","Islamorada","City of Key Colony Beach","City of Layton","Collier County","Lee County"];
 function ctyJur(j){if(!j)return"Monroe County";const t=String(j.jurisdiction||"").trim();
-  if(t){const m=JURS.find(x=>x.toLowerCase()===t.toLowerCase());if(m)return m;if(/collier/i.test(t))return"Collier County";if(/\blee\b/i.test(t))return"Lee County";if(/key west/i.test(t))return"City of Key West";return t}
+  const kw=/key\s*west/i.test([j.area,j.address].join(" "))&&!/stock\s*island/i.test([j.area,j.address].join(" "));
+  if(t&&!(kw&&/^monroe/i.test(t))){const m=JURS.find(x=>x.toLowerCase()===t.toLowerCase());if(m)return m;if(/collier/i.test(t))return"Collier County";if(/\blee\b/i.test(t))return"Lee County";if(/key west/i.test(t))return"City of Key West";return t}
   const c=j.county||"Monroe";if(c==="Monroe"&&(/^(BLD)?\s*-?\d{4}-\d+$/i.test(String(j.permit||"").trim())||/key\s*west/i.test([j.area,j.address].join(" "))&&!/stock\s*island/i.test([j.area,j.address].join(" "))))return"City of Key West";return c==="Monroe"?"Monroe County":c+" County"}
 const ctyOfficial=j=>ctyJur(j)==="Monroe County";
 const ctyMonroe=j=>true; // every job gets paperwork now; Monroe County uses the county's own pages, others the AIS-letterhead copy
