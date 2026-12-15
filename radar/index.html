@@ -14,6 +14,10 @@ html,body{margin:0;padding:0;background:#161616;overflow:hidden;font-family:-app
 .layer img{position:absolute;width:256px;height:256px;-webkit-user-drag:none}
 .radar{opacity:0}
 .radar.on{opacity:.78}
+.windy .radar{transition:opacity .35s;filter:blur(1.3px) saturate(1.35) brightness(1.08)}
+.windy .radar.on{opacity:.88}
+#bar{position:absolute;left:0;bottom:0;height:calc(var(--u)*.8);background:#8A2E35;width:0;display:none}
+.windy #bar{display:block}
 #warn{position:absolute;left:0;top:0}
 #me{position:absolute;left:50%;top:50%;width:calc(var(--u)*6);height:calc(var(--u)*6);margin:calc(var(--u)*-3) 0 0 calc(var(--u)*-3)}
 #me:before{content:"";position:absolute;inset:calc(var(--u)*1.3);border-radius:50%;background:var(--maroon);border:calc(var(--u)*.6) solid #fff;box-shadow:0 0 calc(var(--u)*1.2) #000}
@@ -34,8 +38,9 @@ html,body{margin:0;padding:0;background:#161616;overflow:hidden;font-family:-app
   <div id="labels" class="layer"></div>
   <div id="me"></div>
   <div id="top"><span id="status"></span><span id="time"></span></div>
+  <div id="bar"></div>
   <div id="legend"><span>Light</span><i></i><span>Heavy</span></div>
-  <div id="ver">v8</div>
+  <div id="ver">v9</div>
 </div>
 <script>
 {
@@ -68,8 +73,11 @@ try { pos = JSON.parse(localStorage.getItem('ais-radar-pos')); } catch (e) {}
 if (fixed) pos = [num('lat', 0), num('lon', 0)];
 if (!pos) pos = [24.65, -81.45];
 
-const offs = loop ? ['m50m','m40m','m30m','m20m','m10m',''] : [''];
-const labs = loop ? ['-50 min','-40 min','-30 min','-20 min','-10 min','Now'] : ['Now'];
+const windy = (q.get('style') || '').toLowerCase() === 'windy';
+if (windy) document.documentElement.classList.add('windy');
+const step = windy ? 5 : 10;
+const offs = !loop ? [''] : windy ? ['m55m','m50m','m45m','m40m','m35m','m30m','m25m','m20m','m15m','m10m','m05m',''] : ['m50m','m40m','m30m','m20m','m10m',''];
+const labs = offs.map(o => o ? '-' + parseInt(o.slice(1), 10) + ' min' : 'Now');
 const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
 const iem = o => 'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913' + (o ? '-' + o : '') + '/';
 let world = 256 * Math.pow(2, Z);
@@ -114,13 +122,14 @@ function draw(force) {
 let frame = offs.length - 1;
 function show() {
   frameDivs.forEach((d, i) => d.classList.toggle('on', i === frame));
-  const t = new Date(Date.now() - (offs.length - 1 - frame) * 600000);
+  const t = new Date(Date.now() - (offs.length - 1 - frame) * step * 60000);
+  const b = document.getElementById('bar'); if (b) b.style.width = ((frame + 1) / offs.length * 100) + '%';
   document.getElementById('time').textContent = (labs[frame] === 'Now' ? '' : labs[frame] + '  ') +
     t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 function tick() {
   frame = (frame + 1) % offs.length; show();
-  setTimeout(tick, frame === offs.length - 1 ? 3000 : 700);
+  setTimeout(tick, frame === offs.length - 1 ? (windy ? 2500 : 3000) : (windy ? 450 : 700));
 }
 if (loop) setTimeout(tick, 3000);
 setInterval(() => draw(true), 300000);
