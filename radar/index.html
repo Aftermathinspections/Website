@@ -27,20 +27,23 @@ html,body{margin:0;padding:0;background:#161616;overflow:hidden;font-family:-app
 #status{color:#ffb3b8;font-size:calc(var(--u)*3.6)}
 #legend{position:absolute;left:calc(var(--u)*2.4);right:calc(var(--u)*2.4);bottom:calc(var(--u)*2);display:flex;align-items:center;gap:calc(var(--u)*1.4);color:#fff;font-size:calc(var(--u)*3);font-weight:700;text-shadow:0 0 4px #000}
 #legend i{flex:1;height:calc(var(--u)*1.8);border-radius:9px;background:linear-gradient(90deg,#04e9e7,#019ff4,#0300f4,#02fd02,#01c501,#008e00,#fdf802,#e5bc00,#fd9500,#fd0000,#d40000,#bc0000,#f800fd,#9854c6)}
+#map{position:absolute;left:0;top:0;transform-origin:0 0}
 #ver{position:absolute;right:3px;bottom:1px;color:#ffffff55;font-size:9px}
 </style>
 </head>
 <body>
 <div id="stage">
+  <div id="map">
   <div id="base" class="layer"></div>
   <div id="radars" class="layer"></div>
   <canvas id="warn"></canvas>
   <div id="labels" class="layer"></div>
   <div id="me"></div>
+  </div>
   <div id="top"><span id="status"></span><span id="time"></span></div>
   <div id="bar"></div>
   <div id="legend"><span>Light</span><i></i><span>Heavy</span></div>
-  <div id="ver">v9</div>
+  <div id="ver">v10</div>
 </div>
 <script>
 {
@@ -57,12 +60,21 @@ function size() {
   if (q.get('debug')) say('w' + W + ' h' + H + ' iw' + innerWidth + ' dpr' + devicePixelRatio);
 }
 // Fixed view: ?view=gulf (Florida + Gulf coast + Atlantic) or ?center=lat,lon&span=degrees-wide
-const views = { gulf: [28.0, -85.0, 21], florida: [27.0, -83.0, 12], keys: [24.9, -81.2, 4] };
+const views = { gulf: [25.9, -85.0, 24], florida: [27.0, -83.0, 12], keys: [24.9, -81.2, 4] };
 let view = views[(q.get('view') || '').toLowerCase()] || null;
 if (q.get('center')) { const c = q.get('center').split(',').map(parseFloat); if (c.length === 2 && c.every(isFinite)) view = [c[0], c[1], num('span', 21)]; }
 const zFixed = Math.round(num('z', ({ wide: 6, state: 7, close: 8 })[(q.get('zoom') || '').toLowerCase()] || 8));
 let Z = zFixed;
-function pickZ() { Z = view && !q.has('z') ? Math.max(3, Math.min(10, Math.floor(Math.log2(W * 360 / (256 * view[2]))))) : zFixed; world = 256 * Math.pow(2, Z); }
+let K = 1, MW = 440, MH = 440;
+const mapEl = document.getElementById('map');
+function pickZ() {
+  if (view && !q.has('z')) {
+    const zf = Math.log2(W * 360 / (256 * view[2]));
+    Z = Math.max(3, Math.min(10, Math.ceil(zf - 0.02))); K = Math.min(1, Math.pow(2, zf - Z));
+  } else { Z = zFixed; K = 1; }
+  world = 256 * Math.pow(2, Z); MW = W / K; MH = H / K;
+  mapEl.style.width = MW + 'px'; mapEl.style.height = MH + 'px'; mapEl.style.transform = 'scale(' + K + ')';
+}
 const loop = q.get('loop') !== '0';
 const fixed = q.has('lat') && q.has('lon');
 const pullKey = q.get('rtirl') || q.get('key');
@@ -87,13 +99,13 @@ const py = lat => { const s = Math.sin(lat * Math.PI / 180); return (0.5 - Math.
 const base = document.getElementById('base'), labels = document.getElementById('labels'), radars = document.getElementById('radars');
 let frameDivs = [];
 function tiles(cx, cy, url, yx) {
-  const x0 = Math.floor((cx - W / 2) / 256), x1 = Math.floor((cx + W / 2) / 256);
-  const y0 = Math.floor((cy - H / 2) / 256), y1 = Math.floor((cy + H / 2) / 256);
+  const x0 = Math.floor((cx - MW / 2) / 256), x1 = Math.floor((cx + MW / 2) / 256);
+  const y0 = Math.floor((cy - MH / 2) / 256), y1 = Math.floor((cy + MH / 2) / 256);
   const n = Math.pow(2, Z); let h = '';
   for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
     if (y < 0 || y >= n) continue;
     const tx = ((x % n) + n) % n;
-    const l = Math.round(x * 256 - (cx - W / 2)), t = Math.round(y * 256 - (cy - H / 2));
+    const l = Math.round(x * 256 - (cx - MW / 2)), t = Math.round(y * 256 - (cy - MH / 2));
     h += '<img style="left:' + l + 'px;top:' + t + 'px" src="' + url(tx, y) + '">';
   }
   return h;
@@ -104,7 +116,7 @@ function center() { return view ? [px(view[1]), py(view[0])] : [px(pos[1]), py(p
 function placeMe() {
   const [cx, cy] = center(), x = px(pos[1]) - cx, y = py(pos[0]) - cy;
   meEl.style.transform = 'translate(' + x + 'px,' + y + 'px)';
-  meEl.style.display = Math.abs(x) < W / 2 && Math.abs(y) < H / 2 ? '' : 'none';
+  meEl.style.display = Math.abs(x) < MW / 2 && Math.abs(y) < MH / 2 ? '' : 'none';
 }
 function draw(force) {
   pickZ(); placeMe();
@@ -114,9 +126,18 @@ function draw(force) {
   base.innerHTML = tiles(cx, cy, (x, y) => esri + 'World_Dark_Gray_Base/MapServer/tile/' + Z + '/' + y + '/' + x);
   labels.innerHTML = tiles(cx, cy, (x, y) => esri + 'World_Dark_Gray_Reference/MapServer/tile/' + Z + '/' + y + '/' + x);
   bust = Math.floor(Date.now() / 300000);
-  radars.innerHTML = offs.map(o => '<div class="layer radar">' + tiles(cx, cy, (x, y) => iem(o) + Z + '/' + x + '/' + y + '.png?_=' + bust) + '</div>').join('');
-  frameDivs = [...radars.children];
-  show();
+  const box = document.createElement('div'); box.className = 'layer';
+  box.innerHTML = offs.map(o => '<div class="layer radar">' + tiles(cx, cy, (x, y) => iem(o) + Z + '/' + x + '/' + y + '.png?_=' + bust) + '</div>').join('');
+  const imgs = [...box.querySelectorAll('img')]; let left = imgs.length, done = false;
+  const swap = () => {
+    if (done) return; done = true;
+    [...radars.children].forEach(c => c !== box && c.remove());
+    box.style.visibility = ''; frameDivs = [...box.children]; show();
+  };
+  box.style.visibility = 'hidden';
+  imgs.forEach(im => { const f = () => { if (--left <= 0) swap(); }; im.onload = f; im.onerror = () => { im.closest('.radar').classList.add('bad'); f(); }; });
+  radars.appendChild(box);
+  setTimeout(swap, 25000);
   drawWarnings();
 }
 let frame = offs.length - 1;
@@ -128,7 +149,9 @@ function show() {
     t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 function tick() {
-  frame = (frame + 1) % offs.length; show();
+  let n = 0;
+  do { frame = (frame + 1) % offs.length; } while (frameDivs[frame] && frameDivs[frame].classList.contains('bad') && frame !== offs.length - 1 && ++n < offs.length);
+  show();
   setTimeout(tick, frame === offs.length - 1 ? (windy ? 2500 : 3000) : (windy ? 450 : 700));
 }
 if (loop) setTimeout(tick, 3000);
@@ -140,8 +163,8 @@ let alerts = [];
 const colorFor = e => /Tornado/.test(e) ? '#ff2020' : /Severe Thunderstorm/.test(e) ? '#ffd400' :
   /Flash Flood/.test(e) ? '#00e05a' : /Hurricane|Tropical/.test(e) ? '#ff5ad2' : null;
 function drawWarnings() {
-  cv.width = W; cv.height = H;
-  const g = cv.getContext('2d'), cx = center()[0] - W / 2, cy = center()[1] - H / 2;
+  cv.width = MW; cv.height = MH;
+  const g = cv.getContext('2d'), cx = center()[0] - MW / 2, cy = center()[1] - MH / 2;
   alerts.forEach(f => {
     const col = colorFor(f.properties.event || ''); if (!col || !f.geometry) return;
     const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : [];
