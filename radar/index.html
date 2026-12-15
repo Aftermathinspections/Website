@@ -43,7 +43,7 @@ html,body{margin:0;padding:0;background:#161616;overflow:hidden;font-family:-app
   <div id="top"><span id="status"></span><span id="time"></span></div>
   <div id="bar"></div>
   <div id="legend"><span>Light</span><i></i><span>Heavy</span></div>
-  <div id="ver">v13</div>
+  <div id="ver">v14</div>
 </div>
 <script>
 {
@@ -129,7 +129,7 @@ function draw(force) {
   labels.innerHTML = tiles(cx, cy, (x, y) => esri + 'World_Dark_Gray_Reference/MapServer/tile/' + Z + '/' + y + '/' + x);
   bust = Math.floor(Date.now() / 300000);
   const box = document.createElement('div'); box.className = 'layer';
-  box.innerHTML = offs.map(o => '<div class="layer radar">' + tiles(cx, cy, (x, y) => iem(o) + Z + '/' + x + '/' + y + '.png?_=' + bust) + '</div>').join('');
+  box.innerHTML = offs.map(o => '<div class="layer radar">' + tiles(cx, cy, (x, y) => iem(o) + Z + '/' + x + '/' + y + '.png?_=' + bust).replace(o ? /src=/g : /^$/, 'data-src=') + '</div>').join('');
   const frames = [...box.children], first = !frameDivs.length;
   let swapped = false;
   const swap = () => {
@@ -146,6 +146,13 @@ function draw(force) {
   });
   if (!first) box.style.opacity = '0';
   radars.appendChild(box);
+  // newest frame loads first; the older loop frames start once it is in (or after 6 s)
+  let started = false;
+  const rest = () => { if (started) return; started = true; box.querySelectorAll('img[data-src]').forEach(im => { im.src = im.dataset.src; im.removeAttribute('data-src'); }); };
+  const nowFrame = frames[frames.length - 1];
+  new MutationObserver((m, o) => { if (nowFrame.classList.contains('ready')) { o.disconnect(); rest(); } }).observe(nowFrame, { attributes: true });
+  if (nowFrame.classList.contains('ready')) rest();
+  setTimeout(rest, 6000);
   if (first) { frameDivs = frames; swapped = true; show(); }
   setTimeout(swap, 30000);
   drawWarnings();
