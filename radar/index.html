@@ -35,7 +35,7 @@ html,body{margin:0;padding:0;background:#161616;overflow:hidden;font-family:-app
   <div id="me"></div>
   <div id="top"><span id="status"></span><span id="time"></span></div>
   <div id="legend"><span>Light</span><i></i><span>Heavy</span></div>
-  <div id="ver">v7</div>
+  <div id="ver">v8</div>
 </div>
 <script>
 {
@@ -51,7 +51,13 @@ function size() {
   d.style.setProperty('--u', (Math.min(W, H) / 100) + 'px');
   if (q.get('debug')) say('w' + W + ' h' + H + ' iw' + innerWidth + ' dpr' + devicePixelRatio);
 }
-const Z = Math.round(num('z', ({ wide: 6, state: 7, close: 8 })[(q.get('zoom') || '').toLowerCase()] || 8));
+// Fixed view: ?view=gulf (Florida + Gulf coast + Atlantic) or ?center=lat,lon&span=degrees-wide
+const views = { gulf: [28.0, -85.0, 21], florida: [27.0, -83.0, 12], keys: [24.9, -81.2, 4] };
+let view = views[(q.get('view') || '').toLowerCase()] || null;
+if (q.get('center')) { const c = q.get('center').split(',').map(parseFloat); if (c.length === 2 && c.every(isFinite)) view = [c[0], c[1], num('span', 21)]; }
+const zFixed = Math.round(num('z', ({ wide: 6, state: 7, close: 8 })[(q.get('zoom') || '').toLowerCase()] || 8));
+let Z = zFixed;
+function pickZ() { Z = view && !q.has('z') ? Math.max(3, Math.min(10, Math.floor(Math.log2(W * 360 / (256 * view[2]))))) : zFixed; world = 256 * Math.pow(2, Z); }
 const loop = q.get('loop') !== '0';
 const fixed = q.has('lat') && q.has('lon');
 const pullKey = q.get('rtirl') || q.get('key');
@@ -66,7 +72,7 @@ const offs = loop ? ['m50m','m40m','m30m','m20m','m10m',''] : [''];
 const labs = loop ? ['-50 min','-40 min','-30 min','-20 min','-10 min','Now'] : ['Now'];
 const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
 const iem = o => 'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913' + (o ? '-' + o : '') + '/';
-const world = 256 * Math.pow(2, Z);
+let world = 256 * Math.pow(2, Z);
 const px = lon => (lon + 180) / 360 * world;
 const py = lat => { const s = Math.sin(lat * Math.PI / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * world; };
 
@@ -85,8 +91,16 @@ function tiles(cx, cy, url, yx) {
   return h;
 }
 let drawnAt = null, bust = 0;
+const meEl = document.getElementById('me');
+function center() { return view ? [px(view[1]), py(view[0])] : [px(pos[1]), py(pos[0])]; }
+function placeMe() {
+  const [cx, cy] = center(), x = px(pos[1]) - cx, y = py(pos[0]) - cy;
+  meEl.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+  meEl.style.display = Math.abs(x) < W / 2 && Math.abs(y) < H / 2 ? '' : 'none';
+}
 function draw(force) {
-  const cx = px(pos[1]), cy = py(pos[0]);
+  pickZ(); placeMe();
+  const [cx, cy] = center();
   if (!force && drawnAt && Math.hypot(drawnAt[0] - cx, drawnAt[1] - cy) < 6) return;
   drawnAt = [cx, cy];
   base.innerHTML = tiles(cx, cy, (x, y) => esri + 'World_Dark_Gray_Base/MapServer/tile/' + Z + '/' + y + '/' + x);
@@ -118,7 +132,7 @@ const colorFor = e => /Tornado/.test(e) ? '#ff2020' : /Severe Thunderstorm/.test
   /Flash Flood/.test(e) ? '#00e05a' : /Hurricane|Tropical/.test(e) ? '#ff5ad2' : null;
 function drawWarnings() {
   cv.width = W; cv.height = H;
-  const g = cv.getContext('2d'), cx = px(pos[1]) - W / 2, cy = py(pos[0]) - H / 2;
+  const g = cv.getContext('2d'), cx = center()[0] - W / 2, cy = center()[1] - H / 2;
   alerts.forEach(f => {
     const col = colorFor(f.properties.event || ''); if (!col || !f.geometry) return;
     const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : [];
