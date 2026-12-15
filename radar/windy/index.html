@@ -38,7 +38,7 @@ let shown = null, lastLoad = 0;
 function src(c) {
   return 'https://embed.windy.com/embed.html?type=map&location=coordinates&metricRain=in&metricTemp=%C2%B0F&metricWind=mph' +
     '&zoom=' + Z + '&overlay=radar&product=radar&level=surface&lat=' + c[0].toFixed(3) + '&lon=' + c[1].toFixed(3) +
-    '&detailLat=' + pos[0].toFixed(3) + '&detailLon=' + pos[1].toFixed(3) + '&message=true&radarRange=-1';
+    '&message=true&radarRange=-1';
 }
 const world = 256 * Math.pow(2, Z);
 const px = lon => (lon + 180) / 360 * world;
