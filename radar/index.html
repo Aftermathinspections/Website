@@ -43,7 +43,7 @@ html,body{margin:0;padding:0;background:#161616;overflow:hidden;font-family:-app
   <div id="top"><span id="status"></span><span id="time"></span></div>
   <div id="bar"></div>
   <div id="legend"><span>Light</span><i></i><span>Heavy</span></div>
-  <div id="ver">v10</div>
+  <div id="ver">v11</div>
 </div>
 <script>
 {
@@ -132,12 +132,14 @@ function draw(force) {
   const swap = () => {
     if (done) return; done = true;
     [...radars.children].forEach(c => c !== box && c.remove());
-    box.style.visibility = ''; frameDivs = [...box.children]; show();
+    box.style.opacity = ''; frameDivs = [...box.children]; show();
   };
-  box.style.visibility = 'hidden';
-  imgs.forEach(im => { const f = () => { if (--left <= 0) swap(); }; im.onload = f; im.onerror = () => { im.closest('.radar').classList.add('bad'); f(); }; });
+  const first = !frameDivs.length;
+  if (!first) box.style.opacity = '0';
+  imgs.forEach(im => { const f = () => { if (--left <= 0) swap(); }; im.onload = f; im.onerror = f; });
   radars.appendChild(box);
-  setTimeout(swap, 25000);
+  if (first) { frameDivs = [...box.children]; show(); done = true; }
+  setTimeout(swap, 8000);
   drawWarnings();
 }
 let frame = offs.length - 1;
