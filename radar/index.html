@@ -43,7 +43,7 @@ html,body{margin:0;padding:0;background:#161616;overflow:hidden;font-family:-app
   <div id="top"><span id="status"></span><span id="time"></span></div>
   <div id="bar"></div>
   <div id="legend"><span>Light</span><i></i><span>Heavy</span></div>
-  <div id="ver">v11</div>
+  <div id="ver">v12</div>
 </div>
 <script>
 {
@@ -87,8 +87,8 @@ if (!pos) pos = [24.65, -81.45];
 
 const windy = (q.get('style') || '').toLowerCase() === 'windy';
 if (windy) document.documentElement.classList.add('windy');
-const step = windy ? 5 : 10;
-const offs = !loop ? [''] : windy ? ['m55m','m50m','m45m','m40m','m35m','m30m','m25m','m20m','m15m','m10m','m05m',''] : ['m50m','m40m','m30m','m20m','m10m',''];
+const step = 10;
+const offs = !loop ? [''] : ['m50m','m40m','m30m','m20m','m10m',''];
 const labs = offs.map(o => o ? '-' + parseInt(o.slice(1), 10) + ' min' : 'Now');
 const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
 const iem = o => 'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913' + (o ? '-' + o : '') + '/';
@@ -154,7 +154,7 @@ function tick() {
   let n = 0;
   do { frame = (frame + 1) % offs.length; } while (frameDivs[frame] && frameDivs[frame].classList.contains('bad') && frame !== offs.length - 1 && ++n < offs.length);
   show();
-  setTimeout(tick, frame === offs.length - 1 ? (windy ? 2500 : 3000) : (windy ? 450 : 700));
+  setTimeout(tick, frame === offs.length - 1 ? (windy ? 2500 : 3000) : (windy ? 650 : 700));
 }
 if (loop) setTimeout(tick, 3000);
 setInterval(() => draw(true), 300000);
