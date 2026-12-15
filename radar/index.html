@@ -43,7 +43,7 @@ html,body{margin:0;padding:0;background:#161616;overflow:hidden;font-family:-app
   <div id="top"><span id="status"></span><span id="time"></span></div>
   <div id="bar"></div>
   <div id="legend"><span>Light</span><i></i><span>Heavy</span></div>
-  <div id="ver">v12</div>
+  <div id="ver">v13</div>
 </div>
 <script>
 {
@@ -72,6 +72,8 @@ function pickZ() {
     const zf = Math.log2(W * 360 / (256 * view[2]));
     Z = Math.max(3, Math.min(10, Math.ceil(zf - 0.02))); K = Math.min(1, Math.pow(2, zf - Z));
   } else { Z = zFixed; K = 1; }
+  // big widgets: draw at half size with one-step-coarser tiles, then scale up (same area, 1/4 the tiles)
+  while (W / K > 1100 && Z > 3) { Z -= 1; K *= 2; }
   world = 256 * Math.pow(2, Z); MW = W / K; MH = H / K;
   mapEl.style.width = MW + 'px'; mapEl.style.height = MH + 'px'; mapEl.style.transform = 'scale(' + K + ')';
 }
@@ -128,23 +130,29 @@ function draw(force) {
   bust = Math.floor(Date.now() / 300000);
   const box = document.createElement('div'); box.className = 'layer';
   box.innerHTML = offs.map(o => '<div class="layer radar">' + tiles(cx, cy, (x, y) => iem(o) + Z + '/' + x + '/' + y + '.png?_=' + bust) + '</div>').join('');
-  const imgs = [...box.querySelectorAll('img')]; let left = imgs.length, done = false;
+  const frames = [...box.children], first = !frameDivs.length;
+  let swapped = false;
   const swap = () => {
-    if (done) return; done = true;
+    if (swapped) return; swapped = true;
     [...radars.children].forEach(c => c !== box && c.remove());
-    box.style.opacity = ''; frameDivs = [...box.children]; show();
+    box.style.opacity = ''; frameDivs = frames; show();
   };
-  const first = !frameDivs.length;
+  // a frame is only shown once every one of its tiles has arrived (no half-drawn squares)
+  frames.forEach(fd => {
+    const ims = [...fd.querySelectorAll('img')]; let left = ims.length;
+    const f = () => { if (--left <= 0) { fd.classList.add('ready'); if (frames.every(x => x.classList.contains('ready'))) swap(); else if (first) show(); } };
+    if (!left) fd.classList.add('ready');
+    ims.forEach(im => { im.onload = f; im.onerror = f; });
+  });
   if (!first) box.style.opacity = '0';
-  imgs.forEach(im => { const f = () => { if (--left <= 0) swap(); }; im.onload = f; im.onerror = f; });
   radars.appendChild(box);
-  if (first) { frameDivs = [...box.children]; show(); done = true; }
-  setTimeout(swap, 8000);
+  if (first) { frameDivs = frames; swapped = true; show(); }
+  setTimeout(swap, 30000);
   drawWarnings();
 }
 let frame = offs.length - 1;
 function show() {
-  frameDivs.forEach((d, i) => d.classList.toggle('on', i === frame));
+  frameDivs.forEach((d, i) => d.classList.toggle('on', i === frame && d.classList.contains('ready')));
   const t = new Date(Date.now() - (offs.length - 1 - frame) * step * 60000);
   const b = document.getElementById('bar'); if (b) b.style.width = ((frame + 1) / offs.length * 100) + '%';
   document.getElementById('time').textContent = (labs[frame] === 'Now' ? '' : labs[frame] + '  ') +
@@ -152,7 +160,7 @@ function show() {
 }
 function tick() {
   let n = 0;
-  do { frame = (frame + 1) % offs.length; } while (frameDivs[frame] && frameDivs[frame].classList.contains('bad') && frame !== offs.length - 1 && ++n < offs.length);
+  do { frame = (frame + 1) % offs.length; } while (frameDivs[frame] && !frameDivs[frame].classList.contains('ready') && ++n < offs.length);
   show();
   setTimeout(tick, frame === offs.length - 1 ? (windy ? 2500 : 3000) : (windy ? 650 : 700));
 }
