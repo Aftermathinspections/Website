@@ -57,6 +57,11 @@
   body.cx .cxhide{display:none}
   footer{border-top:1px solid var(--line);padding-block:20px 34px;color:var(--mute);font-size:13px}
   a{color:var(--maroon)}
+  .intro{background:#fff;border:1px solid #D9D5CC;border-left:5px solid var(--maroon);padding:16px 18px;margin:0 0 24px}
+  .intro p{margin:0;font-size:16px;line-height:1.45}.intro .sub{margin-top:10px;font-size:14px;color:#55585F}
+  .ibtns{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .ibtn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 18px;border:2px solid #16171A;color:#16171A;text-decoration:none;font-weight:700;font-size:16px;font-family:Archivo,Arial,sans-serif;letter-spacing:.02em}
+  .ibtn.pri{background:var(--maroon);border-color:var(--maroon);color:#fff}
 </style>
 </head>
 <body>
@@ -67,6 +72,11 @@
 </header>
 
 <main class="wrap">
+  <div class="intro">
+    <p><b>Aftermath Inspection Services LLC</b> · Florida private provider inspections and plan review under F.S. 553.791, Key West to Big Pine Key.</p>
+    <div class="ibtns"><a class="ibtn pri" href="/">Visit our website ›</a><a class="ibtn" href="tel:+13059007529">Call 305-900-7529</a></div>
+    <p class="sub">Contractor ready to book an inspection? Fill out the request below.</p>
+  </div>
   <p class="lede">Fill this out and tap <b>Send request</b>. It goes straight to the inspector's schedule, and you'll see a confirmation on this screen.</p>
 
   <div class="mode" role="tablist"><button type="button" id="m_req" aria-pressed="true">Request</button><button type="button" id="m_rs" aria-pressed="false">Reschedule</button><button type="button" id="m_cx" aria-pressed="false">Cancel</button></div>
